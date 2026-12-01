@@ -1,28 +1,28 @@
 "use strict";
 const API_BASE = "https://evidence-review-panel.zhangsiyu1103.workers.dev";
 const preview = new URLSearchParams(location.search).has("preview");
-let packet=null, previewPhase=1, previewVotes=[{},{}];
+let packet=null, previewPhase=2, previewVotes=[{},{}];
 const toolsBar=document.querySelector("#preview-tools");
 const picker=document.querySelector("#case-number");
-const part=document.querySelector("#part");
+
 const assignment=document.querySelector("#assignment");
 for(let i=1;i<=5;i++) assignment.add(new Option("Reviewer "+i,i));
 function updatePicker(){
-  part.value=String(previewPhase);
+
   picker.replaceChildren();
-  if(previewPhase<=2)packet[previewPhase-1].forEach((_,i)=>picker.add(new Option(String(i+1),i)));
+  if(previewPhase<=2)packet.forEach((_,i)=>picker.add(new Option(String(i+1),i)));
 }
 async function openPreview(){
-  const r=await fetch(API_BASE+"/api/preview?panel="+assignment.value,{headers:{Authorization:"Bearer "+code}});
+  const r=await fetch(API_BASE+"/api/rank15/preview?panel="+assignment.value,{headers:{Authorization:"Bearer "+code}});
   if(!r.ok)throw Error("Could not open this assignment. Check the organizer code and try again.");
-  packet=await r.json(); previewPhase=1; previewVotes=[{},{}]; updatePicker(); toolsBar.hidden=false;await load(0);
+  packet=await r.json(); previewPhase=2; previewVotes=[{},{}]; updatePicker(); toolsBar.hidden=false;await load(0);
 }
 assignment.onchange=()=>openPreview().catch(e=>message(e.message));
-part.onchange=()=>{previewPhase=Number(part.value);updatePicker();load(0);};
+
 picker.onchange=()=>load(Number(picker.value));
 function previewState(url,body){
   if(previewPhase===3)return {phase:3};
-  const cases=packet[previewPhase-1],votes=previewVotes[previewPhase-1];
+  const cases=packet,votes=previewVotes[previewPhase-1];
   if(body){
     if(body.finish){previewPhase++;updatePicker();return {submitted:true};}
     votes[body.index]=body;return {saved:true};
@@ -33,7 +33,7 @@ function previewState(url,body){
 }
 const requestedPanel = new URLSearchParams(location.search).get("panel");
 const assignedPanel = /^[1-5]$/.test(requestedPanel || "") ? Number(requestedPanel) : null;
-const resumeKey = "panel-resume-" + (assignedPanel || "public");
+const resumeKey = "rank15-resume-" + (assignedPanel || "public");
 const view = document.querySelector("#view");
 const leave = document.querySelector("#leave");
 const notice = document.querySelector("#notice");
@@ -74,7 +74,7 @@ function entry() {
   const tutorial=view.querySelector('a[href="tutorial.html"]');
   if(tutorial && assignedPanel)tutorial.search="?panel="+assignedPanel;
   if(preview){
-    view.querySelector(".intro").innerHTML="<h1>Organizer preview</h1><p>Explore all five reviewer assignments. Jump to any case in either part and try the response controls. Preview never submits a ballot.</p>";
+    view.querySelector(".intro").innerHTML="<h1>Organizer preview</h1><p>Explore all five reviewer assignments. Jump to any case in the assignment and try the response controls. Preview never submits a ballot.</p>";
     view.querySelector(".login h2").textContent="Open preview";
     view.querySelector(".login p").textContent="Use your private organizer code.";
     view.querySelector(".login label").textContent="Organizer code";
@@ -89,9 +89,9 @@ function entry() {
       else {
         const button=e.target.querySelector("button"); button.disabled=true;
         try {
-          code=(await api("/api/enroll",{panel:assignedPanel})).resume;
+          code=(await api("/api/rank15/enroll",{panel:assignedPanel})).resume;
           localStorage.setItem(resumeKey,code);
-          view.innerHTML='<section class="boundary"><h1>Your review is ready</h1><p>Save this personal code to continue on another device.</p><p><strong id="resume"></strong></p><button class="primary" id="start">Begin strategy review</button></section>';
+          view.innerHTML='<section class="boundary"><h1>Your review is ready</h1><p>Save this personal code to continue on another device.</p><p><strong id="resume"></strong></p><button class="primary" id="start">Begin ranking</button></section>';
           document.querySelector("#resume").textContent=code;
           document.querySelector("#start").onclick=()=>load();return;
         } catch(error){message(error.message);button.disabled=false;return;}
@@ -104,15 +104,15 @@ leave.onclick=()=>{if (!dirty || confirm("Leave without saving changes to this c
 window.addEventListener("beforeunload",e=>{if(dirty){e.preventDefault();e.returnValue="";}});
 async function load(i) {
   try {
-    const state=await api("/api/review"+(Number.isInteger(i)?"?i="+i:""));
+    const state=await api("/api/rank15/review"+(Number.isInteger(i)?"?i="+i:""));
     if(!preview)sessionStorage.setItem(resumeKey,code); leave.hidden=false;dirty=false;message("");
     render(state);
     if(preview){
       const submit=view.querySelector(".task [type=submit]");
       if(submit)submit.textContent="Continue in preview";
-      if(state.phase===3)view.innerHTML='<section class="boundary"><h1>Preview complete</h1><p>Your practice choices were never submitted. Select a part above to explore again.</p></section>';
-      if(state.index===state.total){
-        view.querySelector(".boundary p").textContent="End of this part in preview.";
+      if(state.phase===3)view.innerHTML='<section class="boundary"><h1>Preview complete</h1><p>Your practice choices were never submitted. Select an assignment above to explore again.</p></section>';
+      if(state.phase!==3 && state.index===state.total){
+        view.querySelector(".boundary p").textContent="End of this assignment.";
         view.querySelector(".boundary p+p").textContent="Continue to see the next screen or choose a case above.";
       }
     }
@@ -124,7 +124,7 @@ function check(name,value,text,checked=false) {
 }
 function render(s) {
   if(s.phase===3) {
-    view.innerHTML='<section class="boundary"><div class="rule"></div><h1>Review submitted</h1><p>Both phases have been saved. Thank you for your independent review.</p></section>';return;
+    view.innerHTML='<section class="boundary"><div class="rule"></div><h1>Review submitted</h1><p>Your rankings have been saved. Thank you for your independent review.</p></section>';return;
   }
   const ranking=s.phase===2;
   const title=ranking?"Answer ranking":"Strategy review";
@@ -135,12 +135,12 @@ function render(s) {
     document.querySelector("#back").onclick=()=>load(0);
     document.querySelector("#finish").onclick=async e=>{
       e.target.disabled=true;
-      try{await api("/api/review",{phase:s.phase,finish:true});await load();}
+      try{await api("/api/rank15/review",{phase:s.phase,finish:true});await load();}
       catch(error){message(error.message);e.target.disabled=false;}
     };return;
   }
   const v=s.vote || {};
-  const stats='Part '+s.phase+' of 2 · '+title;
+  const stats=title;
   let controls="";
   if (ranking) {
     controls=s.answers.map((answer,i)=>{
@@ -186,7 +186,7 @@ function render(s) {
       ranks:Array.from(form.querySelectorAll('[name=rank]'),el=>Number(el.value))});
     else Object.assign(body,{choices:choices(),reason:form.querySelector("#reason").value});
     const button=form.querySelector('[type=submit]');button.disabled=true;
-    try{await api("/api/review",body);dirty=false;await load(s.index+1);}
+    try{await api("/api/rank15/review",body);dirty=false;await load(s.index+1);}
     catch(error){message(error.message);}
     finally{button.disabled=false;}
   };
