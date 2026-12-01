@@ -13,7 +13,7 @@ function updatePicker(){
   if(previewPhase<=2)packet.forEach((_,i)=>picker.add(new Option(String(i+1),i)));
 }
 async function openPreview(){
-  const r=await fetch(API_BASE+"/api/rank30/preview?panel="+assignment.value,{headers:{Authorization:"Bearer "+code}});
+  const r=await fetch(API_BASE+"/api/rank50/preview?panel="+assignment.value,{headers:{Authorization:"Bearer "+code}});
   if(!r.ok)throw Error("Could not open this assignment. Check the organizer code and try again.");
   packet=await r.json(); previewPhase=2; previewVotes=[{},{}]; updatePicker(); toolsBar.hidden=false;await load(0);
 }
@@ -33,7 +33,7 @@ function previewState(url,body){
 }
 const requestedPanel = new URLSearchParams(location.search).get("panel");
 const assignedPanel = /^[1-5]$/.test(requestedPanel || "") ? Number(requestedPanel) : null;
-const resumeKey = "rank30-resume-" + (assignedPanel || "public");
+const resumeKey = "rank50-resume-" + (assignedPanel || "public");
 const view = document.querySelector("#view");
 const leave = document.querySelector("#leave");
 const notice = document.querySelector("#notice");
@@ -91,7 +91,7 @@ leave.onclick=()=>{if (!dirty || confirm("Leave without saving changes to this c
 window.addEventListener("beforeunload",e=>{if(dirty){e.preventDefault();e.returnValue="";}});
 async function load(i) {
   try {
-    const state=await api("/api/rank30/review"+(Number.isInteger(i)?"?i="+i:""));
+    const state=await api("/api/rank50/review"+(Number.isInteger(i)?"?i="+i:""));
     if(!preview)sessionStorage.setItem(resumeKey,code); leave.hidden=false;dirty=false;message("");
     render(state);
     if(preview){
@@ -122,7 +122,7 @@ function render(s) {
     document.querySelector("#back").onclick=()=>load(0);
     document.querySelector("#finish").onclick=async e=>{
       e.target.disabled=true;
-      try{await api("/api/rank30/review",{phase:s.phase,finish:true});await load();}
+      try{await api("/api/rank50/review",{phase:s.phase,finish:true});await load();}
       catch(error){message(error.message);e.target.disabled=false;}
     };return;
   }
@@ -173,7 +173,7 @@ function render(s) {
       ranks:Array.from(form.querySelectorAll('[name=rank]'),el=>Number(el.value))});
     else Object.assign(body,{choices:choices(),reason:form.querySelector("#reason").value});
     const button=form.querySelector('[type=submit]');button.disabled=true;
-    try{await api("/api/rank30/review",body);dirty=false;await load(s.index+1);}
+    try{await api("/api/rank50/review",body);dirty=false;await load(s.index+1);}
     catch(error){message(error.message);}
     finally{button.disabled=false;}
   };
