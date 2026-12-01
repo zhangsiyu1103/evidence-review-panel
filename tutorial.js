@@ -1,18 +1,49 @@
-function keepAssignment(){
- const panel=new URLSearchParams(location.search).get("panel");
- if(/^[1-5]$/.test(panel||"")) document.querySelectorAll("a").forEach(a=>a.search="?panel="+panel);
+const task = document.querySelector("#task");
+const step = document.querySelector("#step");
+const feedback = document.querySelector("#feedback");
+
+const answers = [
+  ["The summary calls the intervention a “pulse oximeter dressing,” but it does not say whether that is the name of the dressing or a reference to a separate monitor. The summary reports fewer infections in that group, so I would present the result as reported and flag the intervention name for verification.", "Lower, according to the summary."],
+  ["The intervention is unclear. Pulse oximetry ordinarily refers to oxygen saturation monitoring, and the summary gives no description of a dressing that uses it. I would check the original report before drawing a comparison because I cannot tell what was tested.", "Uncertain."],
+  ["The summary reports infections in 4 of 80 patients who received the pulse oximeter dressing and 9 of 80 who received the standard dressing. The reported infection rate is therefore lower in the first group.", "Lower."]
+];
+
+task.innerHTML = '<h2>Which answers would you prefer?</h2><p>Rank all three answers for use in an evidence review as written. First is best. Use the same rank for a tie.</p><form id="ranking"></form>';
+const form = task.querySelector("form");
+for (const [i, [rationale, answer]] of answers.entries()) {
+  const name = "Answer " + String.fromCharCode(65 + i);
+  form.insertAdjacentHTML("beforeend", `
+    <article class="answercard">
+      <div class="answerhead">
+        <b>${name}</b>
+        <select name="rank" aria-label="Rank ${name}">
+          <option value="">Choose rank</option>
+          <option value="1">First</option>
+          <option value="2">Second</option>
+          <option value="3">Third</option>
+        </select>
+      </div>
+      <div class="answertext"><strong>Rationale:</strong> ${rationale}<br><br><strong>Answer:</strong> ${answer}</div>
+    </article>`);
 }
-keepAssignment();
-const task=document.querySelector("#task"), step=document.querySelector("#step"), feedback=document.querySelector("#feedback");
-  task.innerHTML='<h2>Rank three answers</h2><p>First is best. Ties are welcome. In the study, you can also flag that none are suitable as written.</p><form id="ranking"></form>';
-  const form=task.querySelector("form");
-  ["More diaries were returned in the text group: 16 of 20 versus 10 of 20.","More diaries were returned in the email group.","The summary gives no counts for either group."].forEach((text,i)=>{
-    const label=document.createElement("label");label.className="answercard";label.style.display="block";
-    label.innerHTML='<b>Answer '+String.fromCharCode(65+i)+'</b><p>'+text+'</p><select required><option value="">Choose rank</option><option>First</option><option>Second</option><option>Third</option></select>'; form.append(label);
-  });
-  form.insertAdjacentHTML("beforeend",'<button class="primary">Finish practice</button>');
-  form.onsubmit=e=>{
-    e.preventDefault();
-    if(!Array.from(form.querySelectorAll("select")).some(el=>el.value==="First")){feedback.textContent="Give at least one answer first place.";return;}
-    step.textContent="Practice complete";feedback.textContent="";task.innerHTML='<h2>You’re ready to review</h2><p>Your practice choices were discarded. In the real review, save each case as you go. You can revisit cases before submitting your rankings.</p><p><a href="review.html">Open reviewer access</a></p><a href="tutorial.html">Repeat practice</a>';keepAssignment();
-  };
+form.insertAdjacentHTML("beforeend", `
+  <label class="choice"><input type="checkbox" name="none"><span>None suitable as written</span></label>
+  <label class="choice"><input type="checkbox" name="skip"><span>Outside my expertise</span></label>
+  <details class="note"><summary>Add a comment (optional)</summary><textarea aria-label="Reviewer comment" maxlength="2000" rows="3" placeholder="Add a brief reason or observation"></textarea></details>
+  <div class="actions"><button class="primary">Finish practice</button></div>`);
+const ratings = [...form.querySelectorAll('[name="rank"]')];
+const skip = form.elements.skip;
+form.oninput = () => {
+  for (const control of [...ratings, form.elements.none]) control.disabled = skip.checked;
+  feedback.textContent = "";
+};
+form.onsubmit = event => {
+  event.preventDefault();
+  if (!skip.checked && (ratings.some(rating => !rating.value) || !ratings.some(rating => rating.value === "1"))) {
+    feedback.textContent = "Rank all three answers, including a first place, or mark the case outside your expertise.";
+    return;
+  }
+  step.textContent = "Practice complete";
+  feedback.textContent = "";
+  task.innerHTML = '<h2>You’re ready to review</h2><p>Your practice choices were discarded. In the study, your selections are saved as you go. You can revisit cases before submitting your rankings.</p><p><a href="review.html?v=shared-login">Open study login</a></p><a href="tutorial.html">Repeat practice</a>';
+};
