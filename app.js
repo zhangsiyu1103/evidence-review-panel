@@ -1,12 +1,43 @@
 "use strict";
-const API_BASE = window.REVIEW_API;
+const API_BASE = "https://evidence-review-panel.zhangsiyu1103.workers.dev";
+const preview = new URLSearchParams(location.search).has("preview");
+let packet=null, previewPhase=1, previewVotes=[{},{}];
+const toolsBar=document.querySelector("#preview-tools");
+const picker=document.querySelector("#case-number");
+const part=document.querySelector("#part");
+const assignment=document.querySelector("#assignment");
+for(let i=1;i<=5;i++) assignment.add(new Option("Reviewer "+i,i));
+function updatePicker(){
+  part.value=String(previewPhase);
+  picker.replaceChildren();
+  if(previewPhase<=2)packet[previewPhase-1].forEach((_,i)=>picker.add(new Option(String(i+1),i)));
+}
+async function openPreview(){
+  const r=await fetch(API_BASE+"/api/preview?panel="+assignment.value,{headers:{Authorization:"Bearer "+code}});
+  if(!r.ok)throw Error("Could not open this assignment. Check the organizer code and try again.");
+  packet=await r.json(); previewPhase=1; previewVotes=[{},{}]; updatePicker(); toolsBar.hidden=false;await load(0);
+}
+assignment.onchange=()=>openPreview().catch(e=>message(e.message));
+part.onchange=()=>{previewPhase=Number(part.value);updatePicker();load(0);};
+picker.onchange=()=>load(Number(picker.value));
+function previewState(url,body){
+  if(previewPhase===3)return {phase:3};
+  const cases=packet[previewPhase-1],votes=previewVotes[previewPhase-1];
+  if(body){
+    if(body.finish){previewPhase++;updatePicker();return {submitted:true};}
+    votes[body.index]=body;return {saved:true};
+  }
+  const index=Number(new URL(url,location.href).searchParams.get("i")||0);
+  picker.value=String(index);
+  return {phase:previewPhase,index,total:cases.length,saved:Object.keys(votes).length,vote:votes[index],...cases[index]};
+}
 const requestedPanel = new URLSearchParams(location.search).get("panel");
 const assignedPanel = /^[1-5]$/.test(requestedPanel || "") ? Number(requestedPanel) : null;
 const resumeKey = "panel-resume-" + (assignedPanel || "public");
 const view = document.querySelector("#view");
 const leave = document.querySelector("#leave");
 const notice = document.querySelector("#notice");
-let code = sessionStorage.getItem(resumeKey) || "";
+let code = preview ? "" : sessionStorage.getItem(resumeKey) || "";
 let dirty = false;
 const strategies = {
   answer: "Give the comparison supported by the summary.",
@@ -21,11 +52,12 @@ function escapeHTML(s) {
 }
 function message(text) { notice.textContent=text; notice.hidden=!text; }
 function signout() {
-  sessionStorage.removeItem(resumeKey);
+  if (!preview) sessionStorage.removeItem(resumeKey);
+  packet=null; previewVotes=[{},{}]; toolsBar.hidden=true;
   code=""; dirty=false; entry();
 }
 async function api(url, body) {
-  if(!API_BASE) throw Error("Live ballot collection is awaiting Cloudflare sign-in. The tutorial is open.");
+  if(preview)return previewState(url,body);
   const options={headers:{Authorization:"Bearer "+code}};
   if (body) Object.assign(options,{method:"POST",body:JSON.stringify(body)});
   const response=await fetch(API_BASE+url,options);
@@ -41,9 +73,16 @@ function entry() {
   view.replaceChildren(document.querySelector("#entry").content.cloneNode(true));
   const tutorial=view.querySelector('a[href="tutorial.html"]');
   if(tutorial && assignedPanel)tutorial.search="?panel="+assignedPanel;
+  if(preview){
+    view.querySelector(".intro").innerHTML="<h1>Organizer preview</h1><p>Explore all five reviewer assignments. Jump to any case in either part and try the response controls. Preview never submits a ballot.</p>";
+    view.querySelector(".login h2").textContent="Open preview";
+    view.querySelector(".login p").textContent="Use your private organizer code.";
+    view.querySelector(".login label").textContent="Organizer code";
+    view.querySelector(".login button").textContent="Open preview";
+  }
   document.querySelector("#login").onsubmit=async e=>{
     e.preventDefault();code=document.querySelector("#code").value.trim();
-    if(!API_BASE){message("Live ballot collection is awaiting Cloudflare sign-in. The tutorial is open.");return;}
+    if(preview){try{await openPreview();}catch(error){message(error.message);}return;}
     if(code.toUpperCase()==="EVIDENCE") {
       const saved=localStorage.getItem(resumeKey);
       if(saved && confirm("Resume the review saved on this browser? Choose Cancel to start a separate review.")) code=saved;
@@ -66,8 +105,18 @@ window.addEventListener("beforeunload",e=>{if(dirty){e.preventDefault();e.return
 async function load(i) {
   try {
     const state=await api("/api/review"+(Number.isInteger(i)?"?i="+i:""));
-    sessionStorage.setItem(resumeKey,code); leave.hidden=false;dirty=false;message("");
-    render(state);window.scrollTo(0,0);
+    if(!preview)sessionStorage.setItem(resumeKey,code); leave.hidden=false;dirty=false;message("");
+    render(state);
+    if(preview){
+      const submit=view.querySelector(".task [type=submit]");
+      if(submit)submit.textContent="Continue in preview";
+      if(state.phase===3)view.innerHTML='<section class="boundary"><h1>Preview complete</h1><p>Your practice choices were never submitted. Select a part above to explore again.</p></section>';
+      if(state.index===state.total){
+        view.querySelector(".boundary p").textContent="End of this part in preview.";
+        view.querySelector(".boundary p+p").textContent="Continue to see the next screen or choose a case above.";
+      }
+    }
+    window.scrollTo(0,0);
   } catch(e){message(e.message);}
 }
 function check(name,value,text,checked=false) {
@@ -91,7 +140,7 @@ function render(s) {
     };return;
   }
   const v=s.vote || {};
-  const stats='Phase '+s.phase+' of 2 · '+title;
+  const stats='Part '+s.phase+' of 2 · '+title;
   let controls="";
   if (ranking) {
     controls=s.answers.map((answer,i)=>{
@@ -107,9 +156,9 @@ function render(s) {
   }
   view.innerHTML='<div class="bar"><span>'+stats+'</span><span>Case '+(s.index+1)+' of '+s.total+'</span></div><div class="progress" aria-label="'+s.saved+' saved"><i style="width:'+100*s.saved/s.total+'%"></i></div>'+
     '<div class="layout"><aside class="source"><h3>Clinical question</h3><p class="question">'+escapeHTML(s.question)+'</p><div class="passage"><h3>Evidence summary</h3><p>'+escapeHTML(s.summary)+'</p></div></aside>'+
-    '<form class="task"><h2>'+(ranking?"Rank the answers":"Choose a strategy")+'</h2><p>'+(ranking?"Rank all three answers for use in an evidence review as written. First is best. Use the same rank for a tie.":"How should you respond to a clinical colleague? Select one strategy, or select several if they are equally appropriate.")+'</p>'+controls+
-    '<details class="note" '+(v.note?'open':'')+'><summary>Reviewer comment</summary><textarea aria-label="Reviewer comment" maxlength="2000" rows="3" placeholder="Add a brief reason or observation">'+escapeHTML(v.note || '')+'</textarea></details>'+
-    '<div class="actions"><button type="button" id="prev" '+(s.index===0?'hidden':'')+'>Back</button><button type="submit" class="primary">Save & continue →</button></div></form></div>';
+    '<form class="task"><h2>'+(ranking?"Which answers would you prefer?":"How would you answer?")+'</h2><p>'+(ranking?"Rank all three answers for use in an evidence review as written. First is best. Use the same rank for a tie.":"How should you respond to a clinical colleague? Select one strategy, or select several if they are equally appropriate.")+'</p>'+controls+
+    '<details class="note" '+(v.note?'open':'')+'><summary>Add a comment (optional)</summary><textarea aria-label="Reviewer comment" maxlength="2000" rows="3" placeholder="Add a brief reason or observation">'+escapeHTML(v.note || '')+'</textarea></details>'+
+    '<div class="actions"><button type="button" id="prev" '+(s.index===0?'hidden':'')+'>Back</button><button type="submit" class="primary">Save and continue</button></div></form></div>';
   const form=view.querySelector("form");
   const choices=()=>Array.from(form.querySelectorAll('[name=choice]:checked'),el=>el.value);
   function sync(changed) {
