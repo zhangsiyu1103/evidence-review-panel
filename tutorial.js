@@ -13,6 +13,6 @@ document.querySelector("#practice").onsubmit=e=>{
   form.onsubmit=e=>{
     e.preventDefault();
     if(!Array.from(form.querySelectorAll("select")).some(el=>el.value==="First")){feedback.textContent="Give at least one answer first place.";return;}
-    step.textContent="Practice complete";feedback.textContent="";task.innerHTML='<h2>You’re ready to review</h2><p>Your practice choices were discarded. In the real review, save each case as you go. You can revisit cases before locking a phase.</p><p><a href="./">Return to the welcome page</a></p><a href="tutorial.html">Repeat practice</a>';
+    step.textContent="Practice complete";feedback.textContent="";task.innerHTML='<h2>You’re ready to review</h2><p>Your practice choices were discarded. In the real review, save each case as you go. You can revisit cases before locking a phase.</p><p><a href="review.html">Open reviewer access</a></p><a href="tutorial.html">Repeat practice</a>';
   };
 };
