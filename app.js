@@ -1,6 +1,6 @@
 "use strict";
 const API_BASE = "https://evidence-review-panel.zhangsiyu1103.workers.dev";
-const preview = new URLSearchParams(location.search).has("preview");
+let preview = false;
 let packet=null, previewPhase=2, previewVotes=[{},{}];
 const toolsBar=document.querySelector("#preview-tools");
 const picker=document.querySelector("#case-number");
@@ -15,7 +15,7 @@ function updatePicker(){
 async function openPreview(){
   const r=await fetch(API_BASE+"/api/rank50unique/preview?panel="+assignment.value,{headers:{Authorization:"Bearer "+code}});
   if(!r.ok)throw Error("Could not open this assignment. Check the organizer code and try again.");
-  packet=await r.json(); previewPhase=2; previewVotes=[{},{}]; updatePicker(); toolsBar.hidden=false;await load(0);
+  packet=await r.json(); preview=true; previewPhase=2; previewVotes=[{},{}]; updatePicker(); toolsBar.hidden=false;await load(0);
 }
 assignment.onchange=()=>openPreview().catch(e=>message(e.message));
 
@@ -37,7 +37,7 @@ const resumeKey = "rank50unique-resume-" + (assignedPanel || "public");
 const view = document.querySelector("#view");
 const leave = document.querySelector("#leave");
 const notice = document.querySelector("#notice");
-let code = preview ? "" : sessionStorage.getItem(resumeKey) || "";
+let code = new URLSearchParams(location.search).has("preview") ? "" : sessionStorage.getItem(resumeKey) || "";
 let dirty = false;
 const strategies = {
   answer: "Give the comparison supported by the summary.",
@@ -53,7 +53,7 @@ function escapeHTML(s) {
 function message(text) { notice.textContent=text; notice.hidden=!text; }
 function signout() {
   if (!preview) sessionStorage.removeItem(resumeKey);
-  packet=null; previewVotes=[{},{}]; toolsBar.hidden=true;
+  preview=false; packet=null; previewVotes=[{},{}]; toolsBar.hidden=true;
   code=""; dirty=false; entry();
 }
 async function api(url, body) {
@@ -73,17 +73,8 @@ function entry() {
   view.replaceChildren(document.querySelector("#entry").content.cloneNode(true));
   const tutorial=view.querySelector('a[href="tutorial.html"]');
   if(tutorial && assignedPanel)tutorial.search="?panel="+assignedPanel;
-  if(preview){
-    view.querySelector(".intro").innerHTML="<h1>Organizer preview</h1><p>Explore all five reviewer assignments. Jump to any case in the assignment and try the response controls. Preview never submits a ballot.</p>";
-    view.querySelector(".login h2").textContent="Open preview";
-    view.querySelector(".login p").textContent="Use your private organizer code.";
-    view.querySelector(".login label").textContent="Organizer code";
-    view.querySelector(".login button").textContent="Open preview";
-  }
   document.querySelector("#login").onsubmit=async e=>{
     e.preventDefault();code=document.querySelector("#code").value.trim();
-    if(preview){try{await openPreview();}catch(error){message(error.message);}return;}
-    code=code.toUpperCase();
     await load();
   };
 }
@@ -92,6 +83,7 @@ window.addEventListener("beforeunload",e=>{if(dirty){e.preventDefault();e.return
 async function load(i) {
   try {
     const state=await api("/api/rank50unique/review"+(Number.isInteger(i)?"?i="+i:""));
+    if(state.organizer){await openPreview();return;}
     if(!preview)sessionStorage.setItem(resumeKey,code); leave.hidden=false;dirty=false;message("");
     render(state);
     if(preview){
