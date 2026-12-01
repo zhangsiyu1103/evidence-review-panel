@@ -8,7 +8,7 @@ const answers = [
   ["The summary reports infections in 4 of 80 patients who received the pulse oximeter dressing and 9 of 80 who received the standard dressing. The reported infection rate is therefore lower in the first group.", "Lower."]
 ];
 
-task.innerHTML = '<h2>Which answers would you prefer?</h2><p>Rank all three answers for use in an evidence review as written. First is best. Use the same rank for a tie.</p><form id="ranking"></form>';
+task.innerHTML = '<h2>Which answers would you prefer?</h2><p>Choose how suitable each answer would be to share with a clinical colleague. Use the menu next to each answer to give it First, Second, or Third place. First is best. Give answers the same rank if you consider them equally suitable.</p><form id="ranking"></form>';
 const form = task.querySelector("form");
 for (const [i, [rationale, answer]] of answers.entries()) {
   const name = "Answer " + String.fromCharCode(65 + i);
@@ -27,6 +27,7 @@ for (const [i, [rationale, answer]] of answers.entries()) {
     </article>`);
 }
 form.insertAdjacentHTML("beforeend", `
+  <p>Select <strong>None suitable as written</strong> if you would share none of the answers without edits, then still rank them. Select <strong>Outside my expertise</strong> to skip ranking the case. You can also leave an optional comment.</p>
   <label class="choice"><input type="checkbox" name="none"><span>None suitable as written</span></label>
   <label class="choice"><input type="checkbox" name="skip"><span>Outside my expertise</span></label>
   <details class="note"><summary>Add a comment (optional)</summary><textarea aria-label="Reviewer comment" maxlength="2000" rows="3" placeholder="Add a brief reason or observation"></textarea></details>
