@@ -71,8 +71,6 @@ async function api(url, body) {
 function entry() {
   message(""); leave.hidden=true;
   view.replaceChildren(document.querySelector("#entry").content.cloneNode(true));
-  const tutorial=view.querySelector('a[href="tutorial.html"]');
-  if(tutorial && assignedPanel)tutorial.search="?panel="+assignedPanel;
   document.querySelector("#login").onsubmit=async e=>{
     e.preventDefault();code=document.querySelector("#code").value.trim();
     await load();

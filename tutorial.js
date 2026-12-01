@@ -8,7 +8,7 @@ const answers = [
   ["The summary reports infections in 4 of 80 patients who received the pulse oximeter dressing and 9 of 80 who received the standard dressing. The reported infection rate is therefore lower in the first group.", "Lower."]
 ];
 
-task.innerHTML = '<h2>Which answers would you prefer?</h2><p>Choose how suitable each answer would be to share with a clinical colleague. Use the menu next to each answer to give it First, Second, or Third place. First is best. Give answers the same rank if you consider them equally suitable.</p><form id="ranking"></form>';
+task.innerHTML = '<h2>Which answers would you prefer?</h2><form id="ranking"></form>';
 const form = task.querySelector("form");
 for (const [i, [rationale, answer]] of answers.entries()) {
   const name = "Answer " + String.fromCharCode(65 + i);
@@ -46,5 +46,5 @@ form.onsubmit = event => {
   }
   step.textContent = "Practice complete";
   feedback.textContent = "";
-  task.innerHTML = '<h2>You’re ready to review</h2><p>Your practice choices were discarded. In the study, your selections are saved as you go. You can revisit cases before submitting your rankings.</p><p><a href="review.html?v=shared-login">Open study login</a></p><a href="tutorial.html">Repeat practice</a>';
+  task.innerHTML = '<h2>You’re ready to review</h2><p>Your practice choices were discarded. In the study, your selections are saved as you go. You can revisit cases before submitting your rankings.</p><p><a href="review.html?v=shared-login">Open study login</a></p><a href="tutorial.html?v=guided-practice">Repeat practice</a>';
 };
