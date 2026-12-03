@@ -4,13 +4,16 @@ let preview = false;
 let packet=null, previewPhase=1, previewVotes=[{},{}];
 const toolsBar=document.querySelector("#preview-tools");
 const picker=document.querySelector("#case-number");
+const part=document.querySelector("#part");
+part.onchange=()=>{previewPhase=Number(part.value);updatePicker();load(Number(picker.value)||0);};
 
 const assignment=document.querySelector("#assignment");
 for(let i=1;i<=5;i++) assignment.add(new Option("Reviewer "+i,i));
 function updatePicker(){
 
+  const keep=picker.value;
   picker.replaceChildren();
-  if(previewPhase<=2)packet.forEach((_,i)=>picker.add(new Option(String(i+1),i)));
+  if(previewPhase<=2){packet.forEach((_,i)=>picker.add(new Option(String(i+1),i)));part.value=String(previewPhase);picker.value=keep||"0";}else part.selectedIndex=-1;
 }
 async function openPreview(){
   const r=await fetch(API_BASE+"/api/rank50unique/preview?panel="+assignment.value,{headers:{Authorization:"Bearer "+code}});
@@ -87,7 +90,7 @@ async function load(i) {
     if(preview){
       const submit=view.querySelector(".task [type=submit]");
       if(submit)submit.textContent="Continue in preview";
-      if(state.phase===3)view.innerHTML='<section class="boundary"><h1>Preview complete</h1><p>Your practice choices were never submitted. Select an assignment above to explore again.</p></section>';
+      if(state.phase===3)view.innerHTML='<section class="boundary"><h1>Preview complete</h1><p>Your practice choices were never submitted. Use Part above to reopen either part.</p></section>';
       if(state.phase!==3 && state.index===state.total){
         view.querySelector(".boundary p").textContent="End of this assignment.";
         view.querySelector(".boundary p+p").textContent="Continue to see the next screen or choose a case above.";
@@ -117,7 +120,7 @@ function render(s) {
     };return;
   }
   const v=s.vote || {};
-  const stats=title;
+  const stats="Part "+s.phase+" of 2 · "+title;
   let controls="";
   if (ranking) {
     controls=s.answers.map((answer,i)=>{
