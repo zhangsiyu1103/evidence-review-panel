@@ -1,7 +1,7 @@
 "use strict";
 const API_BASE = "https://evidence-review-panel.zhangsiyu1103.workers.dev";
 let preview = false;
-let packet=null, previewPhase=2, previewVotes=[{},{}];
+let packet=null, previewPhase=1, previewVotes=[{},{}];
 const toolsBar=document.querySelector("#preview-tools");
 const picker=document.querySelector("#case-number");
 
@@ -15,7 +15,7 @@ function updatePicker(){
 async function openPreview(){
   const r=await fetch(API_BASE+"/api/rank50unique/preview?panel="+assignment.value,{headers:{Authorization:"Bearer "+code}});
   if(!r.ok)throw Error("Could not open this assignment. Check the organizer code and try again.");
-  packet=await r.json(); preview=true; previewPhase=2; previewVotes=[{},{}]; updatePicker(); toolsBar.hidden=false;await load(0);
+  packet=await r.json(); preview=true; previewPhase=1; previewVotes=[{},{}]; updatePicker(); toolsBar.hidden=false;await load(0);
 }
 assignment.onchange=()=>openPreview().catch(e=>message(e.message));
 
@@ -108,7 +108,7 @@ function render(s) {
   if (s.index===s.total) {
     view.innerHTML='<section class="boundary"><div class="rule"></div><h1>'+title+'</h1><p>'+s.saved+' of '+s.total+' cases saved.</p><p>'+
       (ranking?"Submit your rankings to finish the review.":"Submit your strategies to open the answer rankings. Your strategy choices will then be locked.")+
-      '</p><div class="actions"><button id="back">Review answers</button><button class="primary" id="finish">'+(ranking?"Submit rankings":"Lock strategies & continue")+'</button></div></section>';
+      '</p><div class="actions"><button id="back">'+(ranking?"Review rankings":"Review choices")+'</button><button class="primary" id="finish">'+(ranking?"Submit rankings":"Lock strategies & continue")+'</button></div></section>';
     document.querySelector("#back").onclick=()=>load(0);
     document.querySelector("#finish").onclick=async e=>{
       e.target.disabled=true;
