@@ -22,7 +22,7 @@ function formatAnswer(answer) {
 function comparisonCard(card, vote = {}, destination = "opens a new clinical question") {
   const answers = card.answers.slice(0,2).map((answer, i) => {
     const side = i === 0 ? "A" : "B";
-    return `<article class="answercard"><h3>Answer ${side}</h3><div class="answertext">${formatAnswer(answer)}</div></article>`;
+    return `<article class="answercard"><h3>Answer ${side}</h3><div class="answertext" role="region" aria-label="Answer ${side} text" tabindex="0">${formatAnswer(answer)}</div></article>`;
   }).join("");
   function choose(side) {
     return `<button class="primary" type="submit" value="${side}" aria-pressed="${vote.preferred === side}">Choose Answer ${side}</button>`;
@@ -58,7 +58,10 @@ function bindComparison(form,thirdAnswer) {
     cards[kept].querySelector("h3").textContent="Answer "+preferred+" · Kept";
     const incoming=cards[1-kept];
     incoming.querySelector("h3").textContent="Same question · Answer C is new";
-    incoming.querySelector(".answertext").innerHTML=formatAnswer(thirdAnswer);
+    const text=incoming.querySelector(".answertext");
+    text.innerHTML=formatAnswer(thirdAnswer);
+    text.setAttribute("aria-label","Answer C text");
+    text.scrollTop=0;
     incoming.classList.add("incoming-answer");
     const choices=form.querySelectorAll(".pair-actions .primary");
     choices[1-kept].value="C";
@@ -73,7 +76,7 @@ function bindComparison(form,thirdAnswer) {
     const heading=incoming.querySelector("h3");
     heading.tabIndex=-1;
     heading.focus({preventScroll:true});
-    incoming.scrollIntoView({block:"start",behavior:"instant"});
+    status.scrollIntoView({block:"start",behavior:"instant"});
     return null;
   };
 }
