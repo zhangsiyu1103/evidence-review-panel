@@ -37,3 +37,7 @@ html{overflow-anchor:none}
   .pair .answercard h3{position:static;margin:0 0 6px;padding:0;font-size:1rem}
   .pair .answertext{overflow-y:auto;min-height:0;scrollbar-gutter:stable}
 }
+
+.answercard .card-choice{position:static;display:flex;align-items:center;justify-content:space-between;gap:8px;height:auto;padding:0 0 8px;background:transparent;border:0}
+.answercard .card-choice h3{margin:0;font-size:1rem}
+.answercard .card-choice button{padding:6px 12px}

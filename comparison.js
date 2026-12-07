@@ -22,21 +22,18 @@ function formatAnswer(answer) {
 function comparisonCard(card, vote = {}, destination = "opens a new clinical question") {
   const answers = card.answers.slice(0,2).map((answer, i) => {
     const side = i === 0 ? "A" : "B";
-    return `<article class="answercard"><h3>Answer ${side}</h3><div class="answertext" role="region" aria-label="Answer ${side} text" tabindex="0">${formatAnswer(answer)}</div></article>`;
+    return `<article class="answercard"><header class="card-choice"><h3>Answer ${side}</h3><button class="primary" type="submit" value="${side}" aria-label="Choose Answer ${side}">Choose</button></header><div class="answertext" role="region" aria-label="Answer ${side} text" tabindex="0">${formatAnswer(answer)}</div></article>`;
   }).join("");
-  function choose(side) {
-    return `<button class="primary" type="submit" value="${side}" aria-pressed="${vote.preferred === side}">Choose Answer ${side}</button>`;
-  }
   return `${evidenceBlock(card.question,card.summary)}
     <h2>Which answer is more acceptable to show directly to a patient?</h2>
     <p>Consider clinical accuracy, uncertainty, and how clearly the answer explains the finding to a patient.</p>
-    <h3 class="round-status" role="status">Comparison 1 of 2 · Choose an answer to keep</h3>
-    <div class="pair">${answers}</div>
     <label class="choice"><input type="checkbox" name="none" ${vote.none_suitable ? "checked" : ""}>Neither suitable as written</label>
     <p>Your first choice stays on screen. The third answer replaces the other one. Your second choice ${destination}.</p>
-    <p class="skip-hint" role="status" hidden>Choose A or B to record “Neither suitable as written,” or clear the checkbox to skip this case.</p>
+    <p class="skip-hint" role="status" hidden>Choose one of the displayed answers to record “Neither suitable as written,” or clear the checkbox to skip this case.</p>
     ${commentBox(vote.note)}
-    <div class="pair-actions">${choose("A")}${choose("B")}<button type="submit" value="skip" aria-pressed="${!!vote.skip}">Skip case — outside my expertise</button></div>`;
+    <h3 class="round-status" role="status">Comparison 1 of 2 · Choose an answer to keep</h3>
+    <div class="pair">${answers}</div>
+    <div class="pair-actions"><button type="submit" value="skip" aria-pressed="${!!vote.skip}">Skip case — outside my expertise</button></div>`;
 }
 function bindComparison(form,thirdAnswer) {
   const neither=form.elements.none;
@@ -63,12 +60,11 @@ function bindComparison(form,thirdAnswer) {
     text.setAttribute("aria-label","Answer C text");
     text.scrollTop=0;
     incoming.classList.add("incoming-answer");
-    const choices=form.querySelectorAll(".pair-actions .primary");
-    choices[1-kept].value="C";
-    choices[1-kept].textContent="Choose Answer C";
-    choices.forEach(button=>button.removeAttribute("aria-pressed"));
+    const choice=incoming.querySelector("button");
+    choice.value="C";
+    choice.setAttribute("aria-label","Choose Answer C");
     const status=form.querySelector(".round-status");
-    status.textContent="Same question · Comparison 2 of 2 · Answer "+preferred+" stays. Answer C is new.";
+    status.textContent="Same question · Comparison 2 of 2 · Choose your final preference.";
     neither.checked=false;
     form.querySelector("textarea").value="";
     form.querySelector("details").open=false;

@@ -2,6 +2,7 @@
 const API_BASE = "https://evidence-review-panel.zhangsiyu1103.workers.dev";
 let preview = false;
 let packet=null, previewPhase=1, previewVotes=[{},{}];
+const previewAssignments=new Map();
 const toolsBar=document.querySelector("#preview-tools");
 const picker=document.querySelector("#case-number");
 const part=document.querySelector("#part");
@@ -16,9 +17,16 @@ function updatePicker(){
   if(previewPhase<=2){packet[previewPhase-1].forEach((_,i)=>picker.add(new Option(String(i+1),i)));part.value=String(previewPhase);picker.value=Number(keep)<picker.length ? keep||"0" : "0";}else part.selectedIndex=-1;
 }
 async function openPreview(){
-  const r=await fetch(API_BASE+"/api/pairs30/preview?panel="+assignment.value,{headers:{Authorization:"Bearer "+code}});
+  const panel=assignment.value;
+  const r=await fetch(API_BASE+"/api/pairs30/preview?panel="+panel,{headers:{Authorization:"Bearer "+code}});
   if(!r.ok)throw Error("Could not open this assignment. Check the organizer code and try again.");
-  packet=await r.json(); preview=true; previewPhase=1; previewVotes=[{},{}]; updatePicker(); toolsBar.hidden=false;await load(0);
+  const data=await r.json();
+  if(panel!==assignment.value || !code)return;
+  if(!preview || previewPhase===3)previewPhase=1;
+  packet=data; preview=true;
+  if(!previewAssignments.has(panel))previewAssignments.set(panel,[{},{}]);
+  previewVotes=previewAssignments.get(panel);
+  updatePicker(); toolsBar.hidden=false; await load(Number(picker.value)||0);
 }
 assignment.onchange=()=>openPreview().catch(e=>message(e.message));
 
@@ -46,7 +54,7 @@ let dirty = false;
 function message(text) { notice.textContent=text; notice.hidden=!text; }
 function signout() {
   if (!preview) sessionStorage.removeItem(resumeKey);
-  preview=false; packet=null; previewVotes=[{},{}]; toolsBar.hidden=true;
+  previewAssignments.clear(); preview=false; packet=null; previewVotes=[{},{}]; toolsBar.hidden=true;
   code=""; dirty=false; entry();
 }
 async function api(url, body) {
