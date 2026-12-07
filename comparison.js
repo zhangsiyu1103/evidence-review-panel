@@ -1,4 +1,14 @@
 "use strict";
+function startAtTop(heading) {
+  if (heading) {
+    heading.tabIndex = -1;
+    heading.focus({preventScroll:true});
+  }
+  // Run after the new card has replaced the focused vote button and layout has settled.
+  const reset = () => window.scrollTo({top:0,left:0,behavior:"instant"});
+  reset();
+  requestAnimationFrame(reset);
+}
 function escapeHTML(value) {
   return String(value).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
 }

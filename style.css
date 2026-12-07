@@ -22,3 +22,6 @@ button[aria-pressed=true]{outline:3px solid #628237;outline-offset:2px}
 .review-list span{display:block}.review-list button{margin-top:6px}
 #saved-status:not(:empty){width:min(1120px,90%);margin:12px auto 0;color:var(--teal)}
 @media(max-width:750px){.answercard h3{position:sticky;top:0;background:white;padding:6px 0}}
+
+/* Each ballot card replaces the preceding one in the same document. */
+html{overflow-anchor:none}

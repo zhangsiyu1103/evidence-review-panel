@@ -8,21 +8,20 @@ async function practice() {
   let index=0;
   function title(text) {
     step.textContent=text;
-    step.focus({preventScroll:true});
-    window.scrollTo(0,0);
+    startAtTop(step);
   }
   function showComparison() {
-    title(`Practice case ${index+1} of ${cases.length}`);
     form.innerHTML=comparisonCard(cases[index]);
+    title(`Practice case ${index+1} of ${cases.length}`);
     form.onsubmit=event=>{
       event.preventDefault();
       index++;
       if(index===cases.length){
-        title("Practice complete");
         form.innerHTML='<a href="review.html">Start the study</a>';
+        title("Practice complete");
       }else if(index===1){
-        title("First practice comparison complete");
         form.innerHTML='<a href="review.html">Start the study</a> <button type="button">Continue practice</button>';
+        title("First practice comparison complete");
         form.querySelector("button").onclick=showComparison;
       }else showComparison();
     };

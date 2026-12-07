@@ -86,10 +86,8 @@ async function load(i, editing=false, confirmation="") {
     if(state.organizer){await openPreview();return;}
     if(!preview)sessionStorage.setItem(resumeKey,code); leave.hidden=false;dirty=false;message("");
     render(state,editing);
-    const heading=view.querySelector("h1");
-    if(heading){heading.tabIndex=-1;heading.focus({preventScroll:true});}
     document.querySelector("#saved-status").textContent=confirmation;
-    window.scrollTo(0,0);
+    startAtTop(view.querySelector("h1"));
   } catch(e){
     if(confirmation && code===sessionCode){
       view.innerHTML='<p>The next screen could not be loaded.</p><button type="button">Retry loading</button>';
