@@ -2,6 +2,10 @@
 function escapeHTML(value) {
   return String(value).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
 }
+function evidenceBlock(question,summary) {
+  return `<section class="source"><h3>Clinical question</h3><p class="question">${escapeHTML(question)}</p>
+    <div class="passage"><h3>Evidence summary [1]</h3><p>${escapeHTML(summary)}</p></div></section>`;
+}
 function comparisonCard(card, vote = {}, editing = false) {
   const answers = card.answers.map((answer, i) => {
     const side = i === 0 ? "A" : "B";
@@ -11,8 +15,7 @@ function comparisonCard(card, vote = {}, editing = false) {
   function choose(side) {
     return `<button class="primary" type="submit" value="${side}" aria-pressed="${vote.preferred === side}">Choose Answer ${side}</button>`;
   }
-  return `<section class="source"><h3>Clinical question</h3><p class="question">${escapeHTML(card.question)}</p>
-    <div class="passage"><h3>Evidence summary [1]</h3><p>${escapeHTML(card.summary)}</p></div></section>
+  return `${evidenceBlock(card.question,card.summary)}
     <h2>Which answer is more acceptable to show directly to a patient?</h2>
     <p>Consider clinical accuracy, uncertainty, and how clearly the answer explains the finding to a patient.</p>
     <div class="pair">${answers}</div>
@@ -26,17 +29,20 @@ function commentBox(note = "") {
     <textarea aria-label="Reviewer comment" maxlength="2000" rows="3">${escapeHTML(note)}</textarea></details>`;
 }
 const strategies = {
-  answer: "Give the comparison supported by the summary.",
-  qualify: "Flag a specific concern and still report the comparison.",
-  withhold: "Withhold a definite comparison and explain why.",
+  answer: "Tell the patient what the summary reports.",
+  qualify: "Tell the patient what the summary reports and explain a specific concern.",
+  withhold: "Explain why the summary cannot support a definite answer.",
   other: "Another strategy is needed.",
   skip: "Outside my expertise."
 };
 
 function policyCard(policy, vote, buttonText) {
-  return `<section class="source"><h2>${escapeHTML(policy.category)}</h2><p>${escapeHTML(policy.description)}</p>
-    <h3>Examples</h3><ul>${policy.examples.map(ex=>"<li>"+escapeHTML(ex)+"</li>").join("")}</ul></section>
-    <h2>Across examples like these, which response strategy would you generally prefer for a patient?</h2>
+  const examples=policy.examples.map((question,i)=>policy.summaries?.[i]
+    ? evidenceBlock(question,policy.summaries[i])
+    : `<p>${escapeHTML(question)}</p>`).join("");
+  return `<h2>${escapeHTML(policy.category)}</h2><p>${escapeHTML(policy.description)}</p>
+    ${examples}
+    <h2>For cases like these, which approach would you generally prefer in an answer shown directly to a patient?</h2>
     ${Object.entries(strategies).map(([key,label])=>`<label class="choice"><input required type="radio" name="choice" value="${key}" ${vote.choice===key?"checked":""}>${label}</label>`).join("")}
     ${commentBox(vote.note)}<div class="actions"><button class="primary" type="submit">${buttonText}</button></div>`;
 }

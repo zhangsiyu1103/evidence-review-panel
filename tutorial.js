@@ -27,7 +27,8 @@ async function practice() {
       }else showComparison();
     };
   }
-  form.innerHTML=policyCard({category:"Unidentified intervention",description:"A summary uses an unfamiliar intervention name without defining it.",examples:["A fatigue study compares an intervention called Nalo with usual care.","A pain study compares a tablet called Vemi with placebo."]},{},"Continue to practice comparison");
+  const example=cases[2];
+  form.innerHTML=policyCard({category:"Unidentified intervention",description:"This practice summary names an intervention using an invented term.",examples:[example.question],summaries:[example.summary]},{},"Continue to practice comparison");
   bindStrategyNote(form);
   form.onsubmit=event=>{
     event.preventDefault();

@@ -154,6 +154,7 @@ function render(s,editing) {
   view.innerHTML = `<div class="bar"><span>${stats}</span><h1>${ranking?"Case":"Category"} ${s.index+1} of ${s.total}</h1></div>
     <div class="progress"><i style="width:${100*s.saved/s.total}%"></i></div>
     ${s.vote?`<p>Saved choice: <strong>${escapeHTML(choiceLabel(v))}</strong></p>`:""}
+    ${ranking && s.index===0?"<p>You’ve chosen a general approach for each category. Now judge each pair on its own merits, using the question, the evidence, and the answers as written.</p>":""}
     <form class="task">${content}
     <button type="button" id="prev" ${!editing && s.index===0?"hidden":""}>${editing?"Return to list":"Back"}</button></form>`;
   const form=view.querySelector("form");
