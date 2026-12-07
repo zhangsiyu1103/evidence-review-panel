@@ -2,7 +2,7 @@
 async function practice() {
   const step=document.querySelector("#step");
   const form=document.querySelector("#practice");
-  const response=await fetch("practice.json?v=pairs30");
+  const response=await fetch("practice.json?v=three7");
   if(!response.ok)throw Error("Practice cases could not be loaded. Reload to try again.");
   const cases=await response.json();
   let index=0;
@@ -15,17 +15,20 @@ async function practice() {
     if(index===0)destination="lets you start the study or continue practice";
     if(index===cases.length-1)destination="finishes practice";
     form.innerHTML=comparisonCard(cases[index],{},destination);
-    bindComparison(form);
+    const advance=bindComparison(form,cases[index].answers[2]);
     title(`Practice case ${index+1} of ${cases.length}`);
     form.onsubmit=event=>{
       event.preventDefault();
+      if(!event.submitter)return;
+      const selected=event.submitter.value;
+      if(!advance(selected) && selected!=="skip")return;
       index++;
       if(index===cases.length){
         form.innerHTML='<a href="review.html">Start the study</a>';
         title("Practice complete");
       }else if(index===1){
         form.innerHTML='<a href="review.html">Start the study</a> <button type="button">Continue practice</button>';
-        title("First practice comparison complete");
+        title("First practice case complete");
         form.querySelector("button").onclick=showComparison;
       }else showComparison();
     };

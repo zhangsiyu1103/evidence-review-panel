@@ -149,7 +149,7 @@ function render(s,editing) {
   const v=s.vote || {};
   const stats="Part "+s.phase+" of 2 · "+title;
   const destination=editing || s.index===s.total-1 ? "saves your preference and opens your review summary" : "saves your preference and opens a new clinical question";
-  const content = ranking ? comparisonCard(s,v,destination) : policyCard(s,v,editing?"Save change":"Save and continue");
+  const content = ranking ? comparisonCard(s,v.first || {},destination) : policyCard(s,v,editing?"Save change":"Save and continue");
   view.innerHTML = `<div class="bar"><span>${stats}</span><h1>${ranking?"Case":"Category"} ${s.index+1} of ${s.total}</h1></div>
     <div class="progress"><i style="width:${100*s.saved/s.total}%"></i></div>
     ${s.vote?`<p>Saved choice: <strong>${escapeHTML(choiceLabel(v))}</strong></p>`:""}
@@ -157,8 +157,8 @@ function render(s,editing) {
     <form class="task">${content}
     <button type="button" id="prev" ${!editing && s.index===0?"hidden":""}>${editing?"Return to list":"Back"}</button></form>`;
   const form=view.querySelector("form");
-  if(ranking)bindComparison(form);
-  else bindStrategyNote(form);
+  const advance=ranking ? bindComparison(form,s.answers[2]) : null;
+  if(!ranking)bindStrategyNote(form);
   form.oninput=e=>{
     dirty=true;
     message("");
@@ -170,7 +170,9 @@ function render(s,editing) {
     if(ranking) {
       if(!e.submitter)return;
       const preferred=e.submitter.value;
-      Object.assign(body,{preferred,skip:preferred==="skip",none_suitable:form.elements.none.checked});
+      const first=advance(preferred);
+      if(!first && preferred!=="skip"){dirty=true;return;}
+      Object.assign(body,{first,preferred,skip:preferred==="skip",none_suitable:form.elements.none.checked});
     } else {
       body.choice=form.elements.choice.value;
       if(body.choice==="other" && !body.note){
