@@ -52,7 +52,8 @@ function bindComparison(form,thirdAnswer) {
     first={preferred,none_suitable:neither.checked,note:form.querySelector("textarea").value.trim()};
     const kept=preferred==="A"?0:1;
     const cards=form.querySelectorAll(".answercard");
-    cards[kept].querySelector("h3").textContent="Answer "+preferred+" · Kept";
+    cards[kept].classList.add("selected-answer");
+    cards[kept].querySelector("h3").textContent="✓ Answer "+preferred+" · Selected in round 1";
     const incoming=cards[1-kept];
     incoming.querySelector("h3").textContent="Same question · Answer C is new";
     const text=incoming.querySelector(".answertext");
