@@ -52,6 +52,32 @@ const notice = document.querySelector("#notice");
 let code = new URLSearchParams(location.search).has("preview") ? "" : sessionStorage.getItem(resumeKey) || "";
 let dirty = false;
 function message(text) { notice.textContent=text; notice.hidden=!text; }
+const resetButton=document.querySelector("#open-reset");
+const resetDialog=document.querySelector("#reset-dialog");
+resetButton.onclick=()=>{
+  resetDialog.returnValue="";
+  resetDialog.showModal();
+};
+resetDialog.onclose=async()=>{
+  if(resetDialog.returnValue!=="erase" || !preview || resetButton.disabled)return;
+  resetButton.disabled=true;
+  const sessionCode=code;
+  try{
+    const response=await fetch(API_BASE+"/api/pairs30/reset",{
+      method:"POST",headers:{Authorization:"Bearer "+sessionCode,"Content-Type":"application/json"},
+      body:JSON.stringify({confirmation:"erase-all-reviewer-responses"})
+    });
+    if(!response.ok)throw Error("Reset could not be confirmed. Check the connection and organizer login.");
+    if(sessionCode!==code)return;
+    previewAssignments.clear();
+    previewVotes=[{},{}];
+    previewAssignments.set(assignment.value,previewVotes);
+    previewPhase=1;
+    updatePicker();
+    await load(0,false,"All reviewer responses were erased. All three reviewers are back at Part 1.");
+  }catch(error){if(sessionCode===code)message(error.message);}
+  finally{resetButton.disabled=false;}
+};
 function signout() {
   if (!preview) sessionStorage.removeItem(resumeKey);
   previewAssignments.clear(); preview=false; packet=null; previewVotes=[{},{}]; toolsBar.hidden=true;
