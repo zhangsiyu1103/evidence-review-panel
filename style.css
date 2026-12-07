@@ -8,3 +8,17 @@ body{font-size:17px;line-height:1.55;background:#f8faf8}.entry{margin:3vh auto;a
 .practice-guide ol{margin:0;padding-left:1.25em}
 .practice-guide li+li{margin-top:6px}
 .practice-example{margin-bottom:14px;font-size:clamp(22px,3vw,28px)}
+
+.task>.source{margin-bottom:24px}.source li+li{margin-top:10px}
+.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+.pair-actions{display:flex;flex-wrap:wrap;gap:12px;margin:18px 0}
+button[aria-pressed=true]{outline:3px solid #628237;outline-offset:2px}
+@media(max-width:750px){.pair{grid-template-columns:1fr;gap:0}}
+
+.bar h1{font:inherit;margin:0;letter-spacing:normal}
+.pair-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 18px}
+.pair-actions [value=skip]{grid-column:1/-1;justify-self:start}
+.review-list{padding-left:1.8em}.review-list li{padding:12px 0;border-top:1px solid var(--line)}
+.review-list span{display:block}.review-list button{margin-top:6px}
+#saved-status:not(:empty){width:min(1120px,90%);margin:12px auto 0;color:var(--teal)}
+@media(max-width:750px){.answercard h3{position:sticky;top:0;background:white;padding:6px 0}}

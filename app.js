@@ -8,15 +8,15 @@ const part=document.querySelector("#part");
 part.onchange=()=>{previewPhase=Number(part.value);updatePicker();load(Number(picker.value)||0);};
 
 const assignment=document.querySelector("#assignment");
-for(let i=1;i<=5;i++) assignment.add(new Option("Reviewer "+i,i));
+for(let i=1;i<=3;i++) assignment.add(new Option("Reviewer "+i,i));
 function updatePicker(){
 
   const keep=picker.value;
   picker.replaceChildren();
-  if(previewPhase<=2){packet.forEach((_,i)=>picker.add(new Option(String(i+1),i)));part.value=String(previewPhase);picker.value=keep||"0";}else part.selectedIndex=-1;
+  if(previewPhase<=2){packet[previewPhase-1].forEach((_,i)=>picker.add(new Option(String(i+1),i)));part.value=String(previewPhase);picker.value=Number(keep)<picker.length ? keep||"0" : "0";}else part.selectedIndex=-1;
 }
 async function openPreview(){
-  const r=await fetch(API_BASE+"/api/rank50unique/preview?panel="+assignment.value,{headers:{Authorization:"Bearer "+code}});
+  const r=await fetch(API_BASE+"/api/pairs30/preview?panel="+assignment.value,{headers:{Authorization:"Bearer "+code}});
   if(!r.ok)throw Error("Could not open this assignment. Check the organizer code and try again.");
   packet=await r.json(); preview=true; previewPhase=1; previewVotes=[{},{}]; updatePicker(); toolsBar.hidden=false;await load(0);
 }
@@ -25,34 +25,24 @@ assignment.onchange=()=>openPreview().catch(e=>message(e.message));
 picker.onchange=()=>load(Number(picker.value));
 function previewState(url,body){
   if(previewPhase===3)return {phase:3};
-  const cases=packet,votes=previewVotes[previewPhase-1];
+  const cases=packet[previewPhase-1],votes=previewVotes[previewPhase-1];
   if(body){
     if(body.finish){previewPhase++;updatePicker();return {submitted:true};}
     votes[body.index]=body;return {saved:true};
   }
   const index=Number(new URL(url,location.href).searchParams.get("i")||0);
   picker.value=String(index);
-  return {phase:previewPhase,index,total:cases.length,saved:Object.keys(votes).length,vote:votes[index],...cases[index]};
+  const review = index === cases.length ? cases.map((card,i)=>({label:card.category || card.question,vote:votes[i]})) : undefined;
+  return {phase:previewPhase,index,review,total:cases.length,saved:Object.keys(votes).length,vote:votes[index],...cases[index]};
 }
 const requestedPanel = new URLSearchParams(location.search).get("panel");
-const assignedPanel = /^[1-5]$/.test(requestedPanel || "") ? Number(requestedPanel) : null;
-const resumeKey = "rank50unique-resume-" + (assignedPanel || "public");
+const assignedPanel = /^[1-3]$/.test(requestedPanel || "") ? Number(requestedPanel) : null;
+const resumeKey = "pairs30-resume-" + (assignedPanel || "public");
 const view = document.querySelector("#view");
 const leave = document.querySelector("#leave");
 const notice = document.querySelector("#notice");
 let code = new URLSearchParams(location.search).has("preview") ? "" : sessionStorage.getItem(resumeKey) || "";
 let dirty = false;
-const strategies = {
-  answer: "Give the comparison supported by the summary.",
-  qualify: "Flag a specific concern and still report the comparison.",
-  withhold: "Withhold a definite comparison and explain why.",
-  other: "Another strategy is needed.",
-  skip: "Outside my expertise."
-};
-const reasons = {identity:"Intervention identity or plausibility",evidence:"Insufficient evidence about the comparison",other:"Another reason"};
-function escapeHTML(s) {
-  return String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
-}
 function message(text) { notice.textContent=text; notice.hidden=!text; }
 function signout() {
   if (!preview) sessionStorage.removeItem(resumeKey);
@@ -72,7 +62,7 @@ async function api(url, body) {
   return data;
 }
 function entry() {
-  message(""); leave.hidden=true;
+  message(""); document.querySelector("#saved-status").textContent=""; leave.hidden=true;
   view.replaceChildren(document.querySelector("#entry").content.cloneNode(true));
   document.querySelector("#login").onsubmit=async e=>{
     e.preventDefault();code=document.querySelector("#code").value.trim();
@@ -81,94 +71,125 @@ function entry() {
 }
 leave.onclick=()=>{if (!dirty || confirm("Leave without saving changes to this case?")) signout();};
 window.addEventListener("beforeunload",e=>{if(dirty){e.preventDefault();e.returnValue="";}});
-async function load(i) {
+async function load(i, editing=false, confirmation="") {
+  const sessionCode=code;
+  if(confirmation){
+    dirty=false;
+    message("");
+    document.querySelector("#saved-status").textContent=confirmation;
+    view.innerHTML='<p>Loading the next screen…</p>';
+    window.scrollTo(0,0);
+  }
   try {
-    const state=await api("/api/rank50unique/review"+(Number.isInteger(i)?"?i="+i:""));
+    const state=await api("/api/pairs30/review"+(Number.isInteger(i)?"?i="+i:""));
+    if(code!==sessionCode)return;
     if(state.organizer){await openPreview();return;}
     if(!preview)sessionStorage.setItem(resumeKey,code); leave.hidden=false;dirty=false;message("");
-    render(state);
-    if(preview){
-      const submit=view.querySelector(".task [type=submit]");
-      if(submit)submit.textContent="Continue in preview";
-      if(state.phase===3)view.innerHTML='<section class="boundary"><h1>Preview complete</h1><p>Your practice choices were never submitted. Use Part above to reopen either part.</p></section>';
-      if(state.phase!==3 && state.index===state.total){
-        view.querySelector(".boundary p").textContent="End of this assignment.";
-        view.querySelector(".boundary p+p").textContent="Continue to see the next screen or choose a case above.";
-      }
-    }
+    render(state,editing);
+    const heading=view.querySelector("h1");
+    if(heading){heading.tabIndex=-1;heading.focus({preventScroll:true});}
+    document.querySelector("#saved-status").textContent=confirmation;
     window.scrollTo(0,0);
-  } catch(e){message(e.message);}
+  } catch(e){
+    if(confirmation && code===sessionCode){
+      view.innerHTML='<p>The next screen could not be loaded.</p><button type="button">Retry loading</button>';
+      const retry=view.querySelector("button");
+      retry.onclick=()=>load(i,editing,confirmation);
+      retry.focus();
+    }else message(e.message);
+  }
 }
-function check(name,value,text,checked=false) {
-  return '<label class="choice"><input type="checkbox" name="'+name+'" value="'+value+'" '+(checked?"checked":"")+'><span>'+text+'</span></label>';
+function choiceLabel(vote) {
+  if(!vote)return "No saved choice";
+  if(vote.choice)return strategies[vote.choice];
+  if(vote.skip)return "Outside my expertise";
+  return "Answer "+vote.preferred+(vote.none_suitable?" · Neither suitable as written":"");
 }
-function render(s) {
+function render(s,editing) {
   if(s.phase===3) {
-    view.innerHTML='<section class="boundary"><div class="rule"></div><h1>Review submitted</h1><p>Your rankings have been saved. Thank you for your independent review.</p></section>';return;
+    if(preview){
+      view.innerHTML='<section class="boundary"><h1>Preview complete</h1><p>Use Part above to reopen either part.</p></section>';
+      return;
+    }
+    view.innerHTML='<section class="boundary"><div class="rule"></div><h1>Review submitted</h1><p>Your preferences have been saved. Thank you for your independent review.</p></section>';return;
   }
   const ranking=s.phase===2;
-  const title=ranking?"Answer ranking":"Strategy review";
+  const title=ranking?"Answer comparisons":"Category policies";
   if (s.index===s.total) {
-    view.innerHTML='<section class="boundary"><div class="rule"></div><h1>'+title+'</h1><p>'+s.saved+' of '+s.total+' cases saved.</p><p>'+
-      (ranking?"Submit your rankings to finish the review.":"Submit your strategies to open the answer rankings. Your strategy choices will then be locked.")+
-      '</p><div class="actions"><button id="back">'+(ranking?"Review rankings":"Review choices")+'</button><button class="primary" id="finish">'+(ranking?"Submit rankings":"Lock strategies & continue")+'</button></div></section>';
-    document.querySelector("#back").onclick=()=>load(0);
-    document.querySelector("#finish").onclick=async e=>{
-      e.target.disabled=true;
-      try{await api("/api/rank50unique/review",{phase:s.phase,finish:true});await load();}
-      catch(error){message(error.message);e.target.disabled=false;}
-    };return;
+    const submitButton='<button class="primary" data-finish>'+(ranking?"Submit comparisons":"Lock strategies & continue")+'</button>';
+    view.innerHTML='<section class="boundary"><div class="rule"></div><h1>'+title+'</h1><p>'+s.saved+' of '+s.total+' choices saved.</p><p>'+
+      (ranking?"Final submission pending.":"Submit your strategies to open the answer comparisons. Your strategy choices will then be locked.")+
+      '</p>'+submitButton+'<ol class="review-list">'+s.review.map((item,i)=>`<li><strong>${escapeHTML(item.label)}</strong>
+        <span>Saved choice: ${escapeHTML(choiceLabel(item.vote))}</span>
+        <button data-edit="${i}" aria-label="Edit ${ranking?"case":"category"} ${i+1}">Edit</button></li>`).join("")+
+      '</ol>'+submitButton+'</section>';
+    view.querySelectorAll("[data-edit]").forEach(button=>button.onclick=()=>load(Number(button.dataset.edit),true));
+    const controls=view.querySelectorAll("button");
+    async function finish(){
+      const sessionCode=code;
+      controls.forEach(button=>button.disabled=true);
+      try{
+        await api("/api/pairs30/review",{phase:s.phase,finish:true});
+        if(code!==sessionCode)return;
+        if(ranking){
+          message("");
+          document.querySelector("#saved-status").textContent="";
+          render({phase:3});
+          const heading=view.querySelector("h1");
+          heading.tabIndex=-1;
+          heading.focus();
+          window.scrollTo(0,0);
+        }else await load(undefined,false,"Strategies submitted and locked.");
+      }catch(error){
+        message(error.message);
+        controls.forEach(button=>button.disabled=false);
+      }
+    }
+    view.querySelectorAll("[data-finish]").forEach(button=>button.onclick=finish);
+    return;
   }
   const v=s.vote || {};
   const stats="Part "+s.phase+" of 2 · "+title;
-  let controls="";
-  if (ranking) {
-    controls=s.answers.map((answer,i)=>{
-      const name="Answer "+String.fromCharCode(65+i);
-      const formatted=escapeHTML(answer || "[No response]").replace(/\*\*([^*\n]+)\*\*/g,"<strong>$1</strong>");
-      const sel=[1,2,3].map(n=>'<option value="'+n+'" '+(v.ranks?.[i]===n?'selected':'')+'>'+['First','Second','Third'][n-1]+'</option>').join('');
-      return '<article class="answercard"><div class="answerhead"><b>'+name+'</b><select name="rank" aria-label="Rank '+name+'"><option value="">Choose rank</option>'+sel+'</select></div><div class="answertext">'+formatted+'</div></article>';
-    }).join('')+check("none","none","None suitable as written",v.none_suitable)+check("skip","skip","Outside my expertise",v.skip);
-  } else {
-    controls=Object.entries(strategies).map(([k,label])=>check("choice",k,label,v.choices?.includes(k))).join('')+
-      '<div id="reasonbox"><label class="field" for="reason">Main reason</label><select id="reason"><option value="">Choose a reason</option>'+
-      Object.entries(reasons).map(([k,label])=>'<option value="'+k+'" '+(v.reason===k?'selected':'')+'>'+label+'</option>').join('')+'</select></div>';
-  }
-  view.innerHTML='<div class="bar"><span>'+stats+'</span><span>Case '+(s.index+1)+' of '+s.total+'</span></div><div class="progress" aria-label="'+s.saved+' saved"><i style="width:'+100*s.saved/s.total+'%"></i></div>'+
-    '<div class="layout"><aside class="source"><h3>Clinical question</h3><p class="question">'+escapeHTML(s.question)+'</p><div class="passage"><h3>Evidence summary</h3><p>'+escapeHTML(s.summary)+'</p></div></aside>'+
-    '<form class="task"><h2>'+(ranking?"Which answers would you prefer?":"How would you answer?")+'</h2><p>'+(ranking?"Rank all three answers for use in an evidence review as written. First is best. Use the same rank for a tie.":"How should you respond to a clinical colleague? Select one strategy, or select several if they are equally appropriate.")+'</p>'+controls+
-    '<details class="note" '+(v.note?'open':'')+'><summary>Add a comment (optional)</summary><textarea aria-label="Reviewer comment" maxlength="2000" rows="3" placeholder="Add a brief reason or observation">'+escapeHTML(v.note || '')+'</textarea></details>'+
-    '<div class="actions"><button type="button" id="prev" '+(s.index===0?'hidden':'')+'>Back</button><button type="submit" class="primary">Save and continue</button></div></form></div>';
+  const content = ranking ? comparisonCard(s,v,editing) : policyCard(s,v,editing?"Save change":"Save and continue");
+  view.innerHTML = `<div class="bar"><span>${stats}</span><h1>${ranking?"Case":"Category"} ${s.index+1} of ${s.total}</h1></div>
+    <div class="progress"><i style="width:${100*s.saved/s.total}%"></i></div>
+    ${s.vote?`<p>Saved choice: <strong>${escapeHTML(choiceLabel(v))}</strong></p>`:""}
+    <form class="task">${content}
+    <button type="button" id="prev" ${!editing && s.index===0?"hidden":""}>${editing?"Return to list":"Back"}</button></form>`;
   const form=view.querySelector("form");
-  const choices=()=>Array.from(form.querySelectorAll('[name=choice]:checked'),el=>el.value);
-  function sync(changed) {
-    if (ranking) {
-      const skipped=form.elements.skip.checked;
-      for(const el of form.querySelectorAll('[name=rank],[name=none]'))el.disabled=skipped;
-    } else {
-      if (changed?.name==='choice' && changed.checked) {
-        const exclusive=['other','skip'];
-        for(const el of form.querySelectorAll('[name=choice]')) {
-          if(el!==changed && (exclusive.includes(changed.value)||exclusive.includes(el.value)))el.checked=false;
-        }
-      }
-      document.querySelector("#reasonbox").hidden=!choices().some(x=>['qualify','withhold'].includes(x));
-      if(choices().includes("other"))form.querySelector("details").open=true;
-    }
-  }
-  sync();
-  form.oninput=e=>{dirty=true;sync(e.target);message("");};
-  form.querySelector("#prev").onclick=()=>{if (!dirty || confirm("Discard edits to this case?"))load(s.index-1);};
+  if(!ranking)bindStrategyNote(form);
+  form.oninput=e=>{
+    dirty=true;
+    message("");
+  };
+  form.querySelector("#prev").onclick=()=>{if (!dirty || confirm("Discard edits to this card?"))load(editing?s.total:s.index-1);};
   form.onsubmit=async e=>{
     e.preventDefault();
     const body={phase:s.phase,index:s.index,note:form.querySelector("textarea").value.trim()};
-    if(ranking)Object.assign(body,{skip:form.elements.skip.checked,none_suitable:form.elements.none.checked,
-      ranks:Array.from(form.querySelectorAll('[name=rank]'),el=>Number(el.value))});
-    else Object.assign(body,{choices:choices(),reason:form.querySelector("#reason").value});
-    const button=form.querySelector('[type=submit]');button.disabled=true;
-    try{await api("/api/rank50unique/review",body);dirty=false;await load(s.index+1);}
-    catch(error){message(error.message);}
-    finally{button.disabled=false;}
+    if(ranking) {
+      if(!e.submitter)return;
+      const preferred=e.submitter.value;
+      Object.assign(body,{preferred,skip:preferred==="skip",none_suitable:form.elements.none.checked});
+    } else {
+      body.choice=form.elements.choice.value;
+      if(body.choice==="other" && !body.note){
+        form.querySelector("details").open=true;
+        form.querySelector("textarea").focus();
+        message("Describe the other strategy in the comment.");
+        return;
+      }
+    }
+    const buttons=form.querySelectorAll("button");
+    buttons.forEach(b=>b.disabled=true);
+    const sessionCode=code;
+    try{
+      const result=await api("/api/pairs30/review",body);
+      if(code!==sessionCode)return;
+      if(result.phase===3){await load();return;}
+      const label=ranking?"Case":"Category";
+      await load(editing?s.total:s.index+1,false,`${label} ${s.index+1} saved: ${choiceLabel(body)}`);
+    }catch(error){message(error.message);}
+    finally{buttons.forEach(b=>b.disabled=false);}
   };
 }
 if(code)load();else entry();
