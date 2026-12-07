@@ -49,7 +49,8 @@ const resumeKey = "pairs30-resume-" + (assignedPanel || "public");
 const view = document.querySelector("#view");
 const leave = document.querySelector("#leave");
 const notice = document.querySelector("#notice");
-let code = new URLSearchParams(location.search).has("preview") ? "" : sessionStorage.getItem(resumeKey) || "";
+const resetEntry=new URLSearchParams(location.search).get("organizer")==="reset";
+let code = resetEntry || new URLSearchParams(location.search).has("preview") ? "" : sessionStorage.getItem(resumeKey) || "";
 let dirty = false;
 function message(text) { notice.textContent=text; notice.hidden=!text; }
 const resetButton=document.querySelector("#open-reset");
@@ -98,6 +99,13 @@ async function api(url, body) {
 function entry() {
   message(""); document.querySelector("#saved-status").textContent=""; leave.hidden=true;
   view.replaceChildren(document.querySelector("#entry").content.cloneNode(true));
+  if(resetEntry){
+    view.querySelector(".intro").innerHTML="<h1>Reset reviewer responses</h1><p>Sign in to review the reset. Erasing responses requires a separate confirmation.</p>";
+    view.querySelector(".login h2").textContent="Organizer sign-in";
+    view.querySelector(".login p").textContent="Enter the organizer passcode to open the reset confirmation.";
+    view.querySelector("label[for=code]").textContent="Organizer passcode";
+    view.querySelector(".login button").textContent="Review reset…";
+  }
   document.querySelector("#login").onsubmit=async e=>{
     e.preventDefault();code=document.querySelector("#code").value.trim();
     await load();
@@ -117,7 +125,16 @@ async function load(i, editing=false, confirmation="") {
   try {
     const state=await api("/api/pairs30/review"+(Number.isInteger(i)?"?i="+i:""));
     if(code!==sessionCode)return;
-    if(state.organizer){await openPreview();return;}
+    if(state.organizer){
+      await openPreview();
+      if(resetEntry && preview && code===sessionCode)resetButton.click();
+      return;
+    }
+    if(resetEntry && !preview){
+      signout();
+      message("This page requires the organizer passcode.");
+      return;
+    }
     if(!preview)sessionStorage.setItem(resumeKey,code); leave.hidden=false;dirty=false;message("");
     render(state,editing);
     document.querySelector("#saved-status").textContent=confirmation;

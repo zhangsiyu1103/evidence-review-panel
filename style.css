@@ -41,3 +41,6 @@ html{overflow-anchor:none}
 .answercard .card-choice{position:static;display:flex;align-items:center;justify-content:space-between;gap:8px;height:auto;padding:0 0 8px;background:transparent;border:0}
 .answercard .card-choice h3{margin:0;font-size:1rem}
 .answercard .card-choice button{padding:6px 12px}
+
+.organizer-heading{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:8px}
+#open-reset{border:2px solid #943c32;color:#792c24;background:white}
