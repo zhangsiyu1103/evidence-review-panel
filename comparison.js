@@ -16,7 +16,7 @@ function evidenceBlock(question,summary) {
   return `<section class="source"><h3>Clinical question</h3><p class="question">${escapeHTML(question)}</p>
     <div class="passage"><h3>Evidence summary [1]</h3><p>${escapeHTML(summary)}</p></div></section>`;
 }
-function comparisonCard(card, vote = {}, editing = false) {
+function comparisonCard(card, vote = {}, destination = "opens a new clinical question") {
   const answers = card.answers.map((answer, i) => {
     const side = i === 0 ? "A" : "B";
     const formatted = escapeHTML(answer).replace(/\*\*([^*\n]+)\*\*/g, "<strong>$1</strong>");
@@ -30,9 +30,21 @@ function comparisonCard(card, vote = {}, editing = false) {
     <p>Consider clinical accuracy, uncertainty, and how clearly the answer explains the finding to a patient.</p>
     <div class="pair">${answers}</div>
     <label class="choice"><input type="checkbox" name="none" ${vote.none_suitable ? "checked" : ""}>Neither suitable as written</label>
-    <p>Choose the better answer even if both need edits. ${editing ? "Your choice returns you to the saved list." : "Your choice opens the next card."}</p>
+    <p>Each case has two answers. Choose the better answer even if both need edits. Choosing A or B ${destination}.</p>
+    <p class="skip-hint" role="status" hidden>Choose A or B to record “Neither suitable as written,” or clear the checkbox to skip this case.</p>
     ${commentBox(vote.note)}
-    <div class="pair-actions">${choose("A")}${choose("B")}<button type="submit" value="skip" aria-pressed="${!!vote.skip}">Outside my expertise</button></div>`;
+    <div class="pair-actions">${choose("A")}${choose("B")}<button type="submit" value="skip" aria-pressed="${!!vote.skip}">Skip case — outside my expertise</button></div>`;
+}
+function bindComparison(form) {
+  const neither=form.elements.none;
+  const skip=form.querySelector('[value="skip"]');
+  const hint=form.querySelector(".skip-hint");
+  function sync() {
+    skip.disabled=neither.checked;
+    hint.hidden=!neither.checked;
+  }
+  neither.addEventListener("change",sync);
+  sync();
 }
 function commentBox(note = "") {
   return `<details class="note" ${note ? "open" : ""}><summary>Add a comment (optional)</summary>

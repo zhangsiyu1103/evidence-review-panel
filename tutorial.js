@@ -11,7 +11,11 @@ async function practice() {
     startAtTop(step);
   }
   function showComparison() {
-    form.innerHTML=comparisonCard(cases[index]);
+    let destination="opens a new practice question";
+    if(index===0)destination="lets you start the study or continue practice";
+    if(index===cases.length-1)destination="finishes practice";
+    form.innerHTML=comparisonCard(cases[index],{},destination);
+    bindComparison(form);
     title(`Practice case ${index+1} of ${cases.length}`);
     form.onsubmit=event=>{
       event.preventDefault();

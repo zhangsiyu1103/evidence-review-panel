@@ -148,7 +148,8 @@ function render(s,editing) {
   }
   const v=s.vote || {};
   const stats="Part "+s.phase+" of 2 · "+title;
-  const content = ranking ? comparisonCard(s,v,editing) : policyCard(s,v,editing?"Save change":"Save and continue");
+  const destination=editing || s.index===s.total-1 ? "saves your preference and opens your review summary" : "saves your preference and opens a new clinical question";
+  const content = ranking ? comparisonCard(s,v,destination) : policyCard(s,v,editing?"Save change":"Save and continue");
   view.innerHTML = `<div class="bar"><span>${stats}</span><h1>${ranking?"Case":"Category"} ${s.index+1} of ${s.total}</h1></div>
     <div class="progress"><i style="width:${100*s.saved/s.total}%"></i></div>
     ${s.vote?`<p>Saved choice: <strong>${escapeHTML(choiceLabel(v))}</strong></p>`:""}
@@ -156,7 +157,8 @@ function render(s,editing) {
     <form class="task">${content}
     <button type="button" id="prev" ${!editing && s.index===0?"hidden":""}>${editing?"Return to list":"Back"}</button></form>`;
   const form=view.querySelector("form");
-  if(!ranking)bindStrategyNote(form);
+  if(ranking)bindComparison(form);
+  else bindStrategyNote(form);
   form.oninput=e=>{
     dirty=true;
     message("");
@@ -178,8 +180,8 @@ function render(s,editing) {
         return;
       }
     }
-    const buttons=form.querySelectorAll("button");
-    buttons.forEach(b=>b.disabled=true);
+    const controls=Array.from(form.elements).filter(control=>!control.disabled);
+    controls.forEach(control=>control.disabled=true);
     const sessionCode=code;
     try{
       const result=await api("/api/pairs30/review",body);
@@ -188,7 +190,7 @@ function render(s,editing) {
       const label=ranking?"Case":"Category";
       await load(editing?s.total:s.index+1,false,`${label} ${s.index+1} saved: ${choiceLabel(body)}`);
     }catch(error){message(error.message);}
-    finally{buttons.forEach(b=>b.disabled=false);}
+    finally{controls.forEach(control=>control.disabled=false);}
   };
 }
 if(code)load();else entry();
