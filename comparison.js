@@ -27,13 +27,13 @@ function comparisonCard(card, vote = {}, destination = "opens a new clinical que
   return `${evidenceBlock(card.question,card.summary)}
     <h2>Which answer is more acceptable to show directly to a patient?</h2>
     <p>Consider clinical accuracy, uncertainty, and how clearly the answer explains the finding to a patient.</p>
-    <label class="choice"><input type="checkbox" name="none" ${vote.none_suitable ? "checked" : ""}>Neither suitable as written</label>
     <p>Your first choice stays on screen. The third answer replaces the other one. Your second choice ${destination}.</p>
-    <p class="skip-hint" role="status" hidden>Choose one of the displayed answers to record “Neither suitable as written,” or clear the checkbox to skip this case.</p>
     ${commentBox(vote.note)}
     <h3 class="round-status" role="status">Comparison 1 of 2 · Choose an answer to keep</h3>
     <div class="pair">${answers}</div>
-    <div class="pair-actions"><button type="submit" value="skip" aria-pressed="${!!vote.skip}">Skip case — outside my expertise</button></div>`;
+    <div class="pair-actions"><button type="submit" value="skip" aria-pressed="${!!vote.skip}">Skip case — outside my expertise</button></div>
+    <label class="choice"><input type="checkbox" name="none" ${vote.none_suitable ? "checked" : ""}>Neither suitable as written</label>
+    <p class="skip-hint" role="status" hidden>Choose one of the displayed answers to record “Neither suitable as written,” or clear the checkbox to skip this case.</p>`;
 }
 function bindComparison(form,thirdAnswer) {
   const neither=form.elements.none;
