@@ -49,8 +49,47 @@ const resumeKey = "pairs30-resume-" + (assignedPanel || "public");
 const view = document.querySelector("#view");
 const leave = document.querySelector("#leave");
 const notice = document.querySelector("#notice");
+const resultsEntry=new URLSearchParams(location.search).get("organizer")==="results";
+let showingResults=false;
+function organizerMode(results){
+  showingResults=results;
+  toolsBar.querySelector(".preview-fields").hidden=results;
+  toolsBar.querySelector(":scope > span").hidden=results;
+  document.querySelector("#organizer-title").textContent=results?"Organizer results":"Organizer preview";
+  document.querySelector("#organizer-switch").textContent=results?"Open practice preview":"View reviewer results";
+}
+function resultChoice(v,answers){
+  if(!v)return "No first-round choice recorded";
+  const a=answers["ABC".indexOf(v.preferred)];
+  const label=v.skip?"Skipped":a?`Answer ${v.preferred} (${a.arm})`:"No selection";
+  return escapeHTML(label)+(v.none_suitable?" · Neither suitable as written":"")+
+    (v.note?`<br>Comment: ${escapeHTML(v.note)}`:"");
+}
+async function openResults(){
+  const sessionCode=code;
+  const response=await fetch(API_BASE+"/api/pairs30/results",{headers:{Authorization:"Bearer "+code}});
+  if(!response.ok)throw Error("Could not load reviewer results. Check the organizer passcode and try again.");
+  const reviewers=await response.json();
+  if(sessionCode!==code)return;
+  organizerMode(true);
+  preview=true;toolsBar.hidden=false;leave.hidden=false;dirty=false;message("");
+  document.querySelector("#saved-status").textContent="";
+  view.innerHTML='<h1>Saved reviewer results</h1>'+reviewers.map(r=>{
+    const status=r.phase===3?"Submitted":r.phase===1 && !r.policies.length?"Not started":"In progress";
+    return `<section><h2>Reviewer ${r.id} · ${status}</h2><p>${r.policies.length} of 4 policies · ${r.cases.length} of 30 cases saved</p>
+      ${r.policies.length?`<h3>Policy selections</h3><ul>${r.policies.map(p=>`<li><strong>${escapeHTML(p.category)}</strong> — ${escapeHTML(strategies[p.vote.choice])}${p.vote.note?" · "+escapeHTML(p.vote.note):""}</li>`).join("")}</ul>`:""}
+      ${r.cases.length?`<h3>Case selections</h3>${r.cases.map(c=>`<details class="answercard"><summary>Case ${c.position+1} · ${escapeHTML(c.question)}</summary><p>First comparison: ${resultChoice(c.vote.first,c.answers)}</p><p>Final choice: ${resultChoice(c.vote,c.answers)}</p>${c.answers.map((a,i)=>`<h4>Answer ${"ABC"[i]} · ${escapeHTML(a.arm)}</h4><div class="answertext">${formatAnswer(a.text)}</div>`).join("")}</details>`).join("")}`:""}</section>`;
+  }).join("");
+  startAtTop(view.querySelector("h1"));
+}
+document.querySelector("#organizer-switch").onclick=async()=>{
+  try{
+    if(showingResults){organizerMode(false);await openPreview();}
+    else await openResults();
+  }catch(error){message(error.message);}
+};
 const resetEntry=new URLSearchParams(location.search).get("organizer")==="reset";
-let code = resetEntry || new URLSearchParams(location.search).has("preview") ? "" : sessionStorage.getItem(resumeKey) || "";
+let code = resultsEntry || resetEntry || new URLSearchParams(location.search).has("preview") ? "" : sessionStorage.getItem(resumeKey) || "";
 let dirty = false;
 function message(text) { notice.textContent=text; notice.hidden=!text; }
 const resetButton=document.querySelector("#open-reset");
@@ -75,13 +114,14 @@ resetDialog.onclose=async()=>{
     previewAssignments.set(assignment.value,previewVotes);
     previewPhase=1;
     updatePicker();
+    if(showingResults){await openResults();return;}
     await load(0,false,"All reviewer responses were erased. All three reviewers are back at Part 1.");
   }catch(error){if(sessionCode===code)message(error.message);}
   finally{resetButton.disabled=false;}
 };
 function signout() {
   if (!preview) sessionStorage.removeItem(resumeKey);
-  previewAssignments.clear(); preview=false; packet=null; previewVotes=[{},{}]; toolsBar.hidden=true;
+  organizerMode(false); previewAssignments.clear(); preview=false; packet=null; previewVotes=[{},{}]; toolsBar.hidden=true;
   code=""; dirty=false; entry();
 }
 async function api(url, body) {
@@ -99,7 +139,12 @@ async function api(url, body) {
 function entry() {
   message(""); document.querySelector("#saved-status").textContent=""; leave.hidden=true;
   view.replaceChildren(document.querySelector("#entry").content.cloneNode(true));
-  if(resetEntry){
+  if(resultsEntry){
+    view.querySelector(".intro").innerHTML="<h1>Reviewer results</h1><p>Sign in to see saved policy selections, comparisons, and submission status.</p>";
+    view.querySelector(".login h2").textContent="Organizer sign-in";
+    view.querySelector(".login p").textContent="Use your organizer passcode to view results.";
+    view.querySelector("label[for=code]").textContent="Organizer passcode";
+  }else if(resetEntry){
     view.querySelector(".intro").innerHTML="<h1>Reset reviewer responses</h1><p>Sign in to review the reset. Erasing responses requires a separate confirmation.</p>";
     view.querySelector(".login h2").textContent="Organizer sign-in";
     view.querySelector(".login p").textContent="Enter the organizer passcode to open the reset confirmation.";
@@ -126,11 +171,12 @@ async function load(i, editing=false, confirmation="") {
     const state=await api("/api/pairs30/review"+(Number.isInteger(i)?"?i="+i:""));
     if(code!==sessionCode)return;
     if(state.organizer){
+      if(!resetEntry && !new URLSearchParams(location.search).has("preview")){await openResults();return;}
       await openPreview();
       if(resetEntry && preview && code===sessionCode)resetButton.click();
       return;
     }
-    if(resetEntry && !preview){
+    if((resetEntry || resultsEntry) && !preview){
       signout();
       message("This page requires the organizer passcode.");
       return;
