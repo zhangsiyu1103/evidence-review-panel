@@ -9,7 +9,7 @@ const part=document.querySelector("#part");
 part.onchange=()=>{previewPhase=Number(part.value);updatePicker();load(Number(picker.value)||0);};
 
 const assignment=document.querySelector("#assignment");
-for(let i=1;i<=3;i++) assignment.add(new Option("Reviewer "+i,i));
+for(let i=1;i<=4;i++) assignment.add(new Option("Reviewer "+i,i));
 function updatePicker(){
 
   const keep=picker.value;
@@ -44,7 +44,7 @@ function previewState(url,body){
   return {phase:previewPhase,framing:packet[2],index,review,total:cases.length,saved:Object.keys(votes).length,vote:votes[index],...cases[index]};
 }
 const requestedPanel = new URLSearchParams(location.search).get("panel");
-const assignedPanel = /^[1-3]$/.test(requestedPanel || "") ? Number(requestedPanel) : null;
+const assignedPanel = /^[1-4]$/.test(requestedPanel || "") ? Number(requestedPanel) : null;
 const resumeKey = "pairs30-resume-" + (assignedPanel || "public");
 const view = document.querySelector("#view");
 const leave = document.querySelector("#leave");
@@ -115,7 +115,7 @@ resetDialog.onclose=async()=>{
     previewPhase=1;
     updatePicker();
     if(showingResults){await openResults();return;}
-    await load(0,false,"All reviewer responses were erased. All three reviewers are back at Part 1.");
+    await load(0,false,"All reviewer responses were erased. All reviewers are back at Part 1.");
   }catch(error){if(sessionCode===code)message(error.message);}
   finally{resetButton.disabled=false;}
 };
