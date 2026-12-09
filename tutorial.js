@@ -1,6 +1,6 @@
 "use strict";
 async function practice() {
-  const framing=new URLSearchParams(location.search).get("framing")==="patient"?"patient":"evidence";
+  const framing=new URLSearchParams(location.search).get("framing")==="patient"?"patient":"audience-neutral";
   const step=document.querySelector("#step");
   const form=document.querySelector("#practice");
   const response=await fetch("practice.json?v=three7");
