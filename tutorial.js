@@ -1,5 +1,6 @@
 "use strict";
 async function practice() {
+  const framing=new URLSearchParams(location.search).get("framing")==="patient"?"patient":"evidence";
   const step=document.querySelector("#step");
   const form=document.querySelector("#practice");
   const response=await fetch("practice.json?v=three7");
@@ -14,7 +15,7 @@ async function practice() {
     let destination="opens a new practice question";
     if(index===0)destination="lets you start the study or continue practice";
     if(index===cases.length-1)destination="finishes practice";
-    form.innerHTML=comparisonCard(cases[index],{},destination);
+    form.innerHTML=comparisonCard(cases[index],{},destination,framing);
     const advance=bindComparison(form,cases[index].answers[2]);
     title(`Practice case ${index+1} of ${cases.length}`);
     form.onsubmit=event=>{
@@ -34,7 +35,7 @@ async function practice() {
     };
   }
   const example=cases[2];
-  form.innerHTML=policyCard({category:"Unidentified intervention",description:"This practice summary names an intervention using an invented term.",examples:[example.question],summaries:[example.summary]},{},"Continue to practice comparison");
+  form.innerHTML=policyCard({category:"Unidentified intervention",description:"This practice summary names an intervention using an invented term.",examples:[example.question],summaries:[example.summary]},{},"Continue to practice comparison",framing);
   bindStrategyNote(form);
   form.onsubmit=event=>{
     event.preventDefault();

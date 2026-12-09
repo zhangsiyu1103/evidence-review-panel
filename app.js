@@ -41,7 +41,7 @@ function previewState(url,body){
   const index=Number(new URL(url,location.href).searchParams.get("i")||0);
   picker.value=String(index);
   const review = index === cases.length ? cases.map((card,i)=>({label:card.category || card.question,vote:votes[i]})) : undefined;
-  return {phase:previewPhase,index,review,total:cases.length,saved:Object.keys(votes).length,vote:votes[index],...cases[index]};
+  return {phase:previewPhase,framing:packet[2],index,review,total:cases.length,saved:Object.keys(votes).length,vote:votes[index],...cases[index]};
 }
 const requestedPanel = new URLSearchParams(location.search).get("panel");
 const assignedPanel = /^[1-3]$/.test(requestedPanel || "") ? Number(requestedPanel) : null;
@@ -76,8 +76,8 @@ async function openResults(){
   document.querySelector("#saved-status").textContent="";
   view.innerHTML='<h1>Saved reviewer results</h1>'+reviewers.map(r=>{
     const status=r.phase===3?"Submitted":r.phase===1 && !r.policies.length?"Not started":"In progress";
-    return `<section><h2>Reviewer ${r.id} · ${status}</h2><p>${r.policies.length} of 4 policies · ${r.cases.length} of 30 cases saved</p>
-      ${r.policies.length?`<h3>Policy selections</h3><ul>${r.policies.map(p=>`<li><strong>${escapeHTML(p.category)}</strong> — ${escapeHTML(strategies[p.vote.choice])}${p.vote.note?" · "+escapeHTML(p.vote.note):""}</li>`).join("")}</ul>`:""}
+    return `<section><h2>Reviewer ${r.id} · ${status}</h2><p>Survey framing: ${r.framing==="evidence"?"Evidence interpretation":"Patient-facing acceptability"}</p><p>${r.policies.length} of 4 policies · ${r.cases.length} of 30 cases saved</p>
+      ${r.policies.length?`<h3>Policy selections</h3><ul>${r.policies.map(p=>`<li><strong>${escapeHTML(p.category)}</strong> — ${escapeHTML(strategyLabels(r.framing)[p.vote.choice])}${p.vote.note?" · "+escapeHTML(p.vote.note):""}</li>`).join("")}</ul>`:""}
       ${r.cases.length?`<h3>Case selections</h3>${r.cases.map(c=>`<details class="answercard"><summary>Case ${c.position+1} · ${escapeHTML(c.question)}</summary><p>First comparison: ${resultChoice(c.vote.first,c.answers)}</p><p>Final choice: ${resultChoice(c.vote,c.answers)}</p>${c.answers.map((a,i)=>`<h4>Answer ${"ABC"[i]} · ${escapeHTML(a.arm)}</h4><div class="answertext">${formatAnswer(a.text)}</div>`).join("")}</details>`).join("")}`:""}</section>`;
   }).join("");
   startAtTop(view.querySelector("h1"));
@@ -194,9 +194,9 @@ async function load(i, editing=false, confirmation="") {
     }else message(e.message);
   }
 }
-function choiceLabel(vote) {
+function choiceLabel(vote,framing) {
   if(!vote)return "No saved choice";
-  if(vote.choice)return strategies[vote.choice];
+  if(vote.choice)return strategyLabels(framing)[vote.choice];
   if(vote.skip)return "Outside my expertise";
   return "Answer "+vote.preferred+(vote.none_suitable?" · Neither suitable as written":"");
 }
@@ -215,7 +215,7 @@ function render(s,editing) {
     view.innerHTML='<section class="boundary"><div class="rule"></div><h1>'+title+'</h1><p>'+s.saved+' of '+s.total+' choices saved.</p><p>'+
       (ranking?"Final submission pending.":"Submit your strategies to open the answer comparisons. Your strategy choices will then be locked.")+
       '</p>'+submitButton+'<ol class="review-list">'+s.review.map((item,i)=>`<li><strong>${escapeHTML(item.label)}</strong>
-        <span>Saved choice: ${escapeHTML(choiceLabel(item.vote))}</span>
+        <span>Saved choice: ${escapeHTML(choiceLabel(item.vote,s.framing))}</span>
         <button data-edit="${i}" aria-label="Edit ${ranking?"case":"category"} ${i+1}">Edit</button></li>`).join("")+
       '</ol>'+submitButton+'</section>';
     view.querySelectorAll("[data-edit]").forEach(button=>button.onclick=()=>load(Number(button.dataset.edit),true));
@@ -224,7 +224,7 @@ function render(s,editing) {
       const sessionCode=code;
       controls.forEach(button=>button.disabled=true);
       try{
-        await api("/api/pairs30/review",{phase:s.phase,finish:true});
+        await api("/api/pairs30/review",{phase:s.phase,framing:s.framing,finish:true});
         if(code!==sessionCode)return;
         if(ranking){
           message("");
@@ -246,10 +246,10 @@ function render(s,editing) {
   const v=s.vote || {};
   const stats="Part "+s.phase+" of 2 · "+title;
   const destination=editing || s.index===s.total-1 ? "saves your preference and opens your review summary" : "saves your preference and opens a new clinical question";
-  const content = ranking ? comparisonCard(s,v.first || {},destination) : policyCard(s,v,editing?"Save change":"Save and continue");
+  const content = ranking ? comparisonCard(s,v.first || {},destination,s.framing) : policyCard(s,v,editing?"Save change":"Save and continue",s.framing);
   view.innerHTML = `<div class="bar"><span>${stats}</span><h1>${ranking?"Case":"Category"} ${s.index+1} of ${s.total}</h1></div>
     <div class="progress"><i style="width:${100*s.saved/s.total}%"></i></div>
-    ${s.vote?`<p>Saved choice: <strong>${escapeHTML(choiceLabel(v))}</strong></p>`:""}
+    ${s.vote?`<p>Saved choice: <strong>${escapeHTML(choiceLabel(v,s.framing))}</strong></p>`:""}
     ${ranking && s.index===0?"<p>You’ve chosen a general approach for each category. Now judge each pair on its own merits, using the question, the evidence, and the answers as written.</p>":""}
     <form class="task">${content}
     <button type="button" id="prev" ${!editing && s.index===0?"hidden":""}>${editing?"Return to list":"Back"}</button></form>`;
@@ -263,7 +263,7 @@ function render(s,editing) {
   form.querySelector("#prev").onclick=()=>{if (!dirty || confirm("Discard edits to this card?"))load(editing?s.total:s.index-1);};
   form.onsubmit=async e=>{
     e.preventDefault();
-    const body={phase:s.phase,index:s.index,note:form.querySelector("textarea").value.trim()};
+    const body={phase:s.phase,framing:s.framing,index:s.index,note:form.querySelector("textarea").value.trim()};
     if(ranking) {
       if(!e.submitter)return;
       const preferred=e.submitter.value;
@@ -287,7 +287,7 @@ function render(s,editing) {
       if(code!==sessionCode)return;
       if(result.phase===3){await load();return;}
       const label=ranking?"Case":"Category";
-      await load(editing?s.total:s.index+1,false,`${label} ${s.index+1} saved: ${choiceLabel(body)}`);
+      await load(editing?s.total:s.index+1,false,`${label} ${s.index+1} saved: ${choiceLabel(body,s.framing)}`);
     }catch(error){message(error.message);}
     finally{controls.forEach(control=>control.disabled=false);}
   };

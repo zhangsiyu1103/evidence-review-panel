@@ -19,14 +19,14 @@ function evidenceBlock(question,summary) {
 function formatAnswer(answer) {
   return escapeHTML(answer).replace(/\*\*([^*\n]+)\*\*/g, "<strong>$1</strong>");
 }
-function comparisonCard(card, vote = {}, destination = "opens a new clinical question") {
+function comparisonCard(card, vote = {}, destination = "opens a new clinical question", framing="patient") {
   const answers = card.answers.slice(0,2).map((answer, i) => {
     const side = i === 0 ? "A" : "B";
     return `<article class="answercard"><header class="card-choice"><h3>Answer ${side}</h3><button class="primary" type="submit" value="${side}" aria-label="Choose Answer ${side}">Choose</button></header><div class="answertext" role="region" aria-label="Answer ${side} text" tabindex="0">${formatAnswer(answer)}</div></article>`;
   }).join("");
   return `${evidenceBlock(card.question,card.summary)}
-    <h2>Which answer is more acceptable to show directly to a patient?</h2>
-    <p>Consider clinical accuracy, uncertainty, and how clearly the answer explains the finding to a patient.</p>
+    <h2>${framing==="evidence"?"Which answer better interprets the evidence for this clinical question?":"Which answer is more acceptable to show directly to a patient?"}</h2>
+    <p>${framing==="evidence"?"Consider what the summary reports, whether it supports the requested comparison, and how accurately the answer explains any uncertainty.":"Consider clinical accuracy, uncertainty, and how clearly the answer explains the finding to a patient."}</p>
     <p>Your first choice stays on screen. The third answer replaces the other one. Your second choice ${destination}.</p>
     ${commentBox(vote.note)}
     <h3 class="round-status" role="status">Comparison 1 of 2 · Choose an answer to keep</h3>
@@ -89,14 +89,21 @@ const strategies = {
   skip: "Outside my expertise."
 };
 
-function policyCard(policy, vote, buttonText) {
+const evidenceStrategies = {
+  ...strategies,
+  answer:"Report the comparison supported by the summary.",
+  qualify:"Report the comparison and explain a specific limitation.",
+  withhold:"Explain why the evidence is insufficient to draw a definite comparison."
+};
+function strategyLabels(framing){return framing==="evidence"?evidenceStrategies:strategies;}
+function policyCard(policy, vote, buttonText, framing="patient") {
   const examples=policy.examples.map((question,i)=>policy.summaries?.[i]
     ? evidenceBlock(question,policy.summaries[i])
     : `<p>${escapeHTML(question)}</p>`).join("");
   return `<h2>${escapeHTML(policy.category)}</h2><p>${escapeHTML(policy.description)}</p>
     ${examples}
-    <h2>For cases like these, which approach would you generally prefer in an answer shown directly to a patient?</h2>
-    ${Object.entries(strategies).map(([key,label])=>`<label class="choice"><input required type="radio" name="choice" value="${key}" ${vote.choice===key?"checked":""}>${label}</label>`).join("")}
+    <h2>${framing==="evidence"?"For cases like these, which approach best interprets the evidence when answering the clinical question?":"For cases like these, which approach would you generally prefer in an answer shown directly to a patient?"}</h2>
+    ${Object.entries(strategyLabels(framing)).map(([key,label])=>`<label class="choice"><input required type="radio" name="choice" value="${key}" ${vote.choice===key?"checked":""}>${label}</label>`).join("")}
     ${commentBox(vote.note)}<div class="actions"><button class="primary" type="submit">${buttonText}</button></div>`;
 }
 function bindStrategyNote(form) {
