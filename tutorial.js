@@ -22,7 +22,7 @@ async function practice() {
       event.preventDefault();
       if(!event.submitter)return;
       const selected=event.submitter.value;
-      if(!advance(selected) && selected!=="skip")return;
+      if(!advance(selected))return;
       index++;
       if(index===cases.length){
         form.innerHTML='<a href="review.html">Start the study</a>';

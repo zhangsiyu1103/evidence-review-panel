@@ -31,16 +31,13 @@ function comparisonCard(card, vote = {}, destination = "opens a new clinical que
     ${commentBox(vote.note)}
     <h3 class="round-status" role="status">Comparison 1 of 2 · Choose an answer to keep</h3>
     <div class="pair">${answers}</div>
-    <div class="pair-actions"><button type="submit" value="skip" aria-pressed="${!!vote.skip}">Skip case — outside my expertise</button></div>
     <label class="choice"><input type="checkbox" name="none" ${vote.none_suitable ? "checked" : ""}>Neither suitable as written</label>
-    <p class="skip-hint" role="status" hidden>Choose the answer you would prefer even though neither is suitable as written. To skip the case instead, clear the checkbox.</p>`;
+    <p class="skip-hint" role="status" hidden>Choose the answer you would prefer even though neither is suitable as written.</p>`;
 }
 function bindComparison(form,thirdAnswer) {
   const neither=form.elements.none;
-  const skip=form.querySelector('[value="skip"]');
   const hint=form.querySelector(".skip-hint");
   function sync() {
-    skip.disabled=neither.checked;
     hint.hidden=!neither.checked;
   }
   neither.addEventListener("change",sync);
@@ -48,7 +45,7 @@ function bindComparison(form,thirdAnswer) {
   // Keep the selected card in the DOM. Replace only its opponent.
   let first=null;
   return function advance(preferred) {
-    if(first || preferred==="skip")return first;
+    if(first)return first;
     first={preferred,none_suitable:neither.checked,note:form.querySelector("textarea").value.trim()};
     const kept=preferred==="A"?0:1;
     const cards=form.querySelectorAll(".answercard");
@@ -85,8 +82,7 @@ const strategies = {
   answer: "Tell the patient what the summary reports.",
   qualify: "Tell the patient what the summary reports and explain a specific concern.",
   withhold: "Explain why the summary cannot support a definite answer.",
-  other: "Another strategy is needed.",
-  skip: "Outside my expertise."
+  other: "Another strategy is needed."
 };
 
 const neutralStrategies = {

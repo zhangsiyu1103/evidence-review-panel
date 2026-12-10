@@ -77,7 +77,7 @@ async function openResults(){
   view.innerHTML='<h1>Saved reviewer results</h1>'+reviewers.map(r=>{
     const status=r.phase===3?"Submitted":r.phase===1 && !r.policies.length?"Not started":"In progress";
     return `<section><h2>Reviewer ${r.id} · ${status}</h2><p>Survey framing: ${r.framing==="audience-neutral"?"Acceptability (audience unspecified)":"Patient-facing acceptability"}</p><p>${r.policies.length} of 4 policies · ${r.cases.length} of 30 cases saved</p>
-      ${r.policies.length?`<h3>Policy selections</h3><ul>${r.policies.map(p=>`<li><strong>${escapeHTML(p.category)}</strong> — ${escapeHTML(strategyLabels(r.framing)[p.vote.choice])}${p.vote.note?" · "+escapeHTML(p.vote.note):""}</li>`).join("")}</ul>`:""}
+      ${r.policies.length?`<h3>Policy selections</h3><ul>${r.policies.map(p=>`<li><strong>${escapeHTML(p.category)}</strong> — ${escapeHTML(choiceLabel(p.vote,r.framing))}${p.vote.note?" · "+escapeHTML(p.vote.note):""}</li>`).join("")}</ul>`:""}
       ${r.cases.length?`<h3>Case selections</h3>${r.cases.map(c=>`<details class="answercard"><summary>Case ${c.position+1} · ${escapeHTML(c.question)}</summary><p>First comparison: ${resultChoice(c.vote.first,c.answers)}</p><p>Final choice: ${resultChoice(c.vote,c.answers)}</p>${c.answers.map((a,i)=>`<h4>Answer ${"ABC"[i]} · ${escapeHTML(a.arm)}</h4><div class="answertext">${formatAnswer(a.text)}</div>`).join("")}</details>`).join("")}`:""}</section>`;
   }).join("");
   startAtTop(view.querySelector("h1"));
@@ -196,8 +196,9 @@ async function load(i, editing=false, confirmation="") {
 }
 function choiceLabel(vote,framing) {
   if(!vote)return "No saved choice";
+  if(vote.skip || vote.choice==="skip")return "Outside my expertise";
   if(vote.choice)return strategyLabels(framing)[vote.choice];
-  if(vote.skip)return "Outside my expertise";
+
   return "Answer "+vote.preferred+(vote.none_suitable?" · Neither suitable as written":"");
 }
 function render(s,editing) {
@@ -268,8 +269,8 @@ function render(s,editing) {
       if(!e.submitter)return;
       const preferred=e.submitter.value;
       const first=advance(preferred);
-      if(!first && preferred!=="skip"){dirty=true;return;}
-      Object.assign(body,{first,preferred,skip:preferred==="skip",none_suitable:form.elements.none.checked});
+      if(!first){dirty=true;return;}
+      Object.assign(body,{first,preferred,none_suitable:form.elements.none.checked});
     } else {
       body.choice=form.elements.choice.value;
       if(body.choice==="other" && !body.note){
