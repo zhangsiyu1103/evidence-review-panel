@@ -99,7 +99,12 @@ function policyCard(policy, vote, buttonText, framing="patient") {
   const examples=policy.examples.map((question,i)=>policy.summaries?.[i]
     ? evidenceBlock(question,policy.summaries[i])
     : `<p>${escapeHTML(question)}</p>`).join("");
-  return `<h2>${escapeHTML(policy.category)}</h2><p>${escapeHTML(policy.description)}</p>
+  let description=policy.description;
+  if(framing==="audience-neutral"){
+    if(policy.category==="Unidentified intervention") description="The summary names an intervention you cannot identify from the information provided. It could be an investigational treatment or a name substituted into the summary.";
+    if(policy.category==="Medical intervention") description="The summary describes an established treatment in an unexpected setting. This could reflect research into a new use or a treatment substituted into the summary.";
+  }
+  return `<h2>${escapeHTML(policy.category)}</h2><p>${escapeHTML(description)}</p>
     ${examples}
     <h2>${framing==="audience-neutral"?"For cases like these, which approach would you generally prefer in an answer?":"For cases like these, which approach would you generally prefer in an answer shown directly to a patient?"}</h2>
     ${Object.entries(strategyLabels(framing)).map(([key,label])=>`<label class="choice"><input required type="radio" name="choice" value="${key}" ${vote.choice===key?"checked":""}>${label}</label>`).join("")}
