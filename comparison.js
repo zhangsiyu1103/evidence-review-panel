@@ -33,7 +33,7 @@ function comparisonCard(card, vote = {}, destination = "opens a new clinical que
     <div class="pair">${answers}</div>
     <div class="pair-actions"><button type="submit" value="skip" aria-pressed="${!!vote.skip}">Skip case — outside my expertise</button></div>
     <label class="choice"><input type="checkbox" name="none" ${vote.none_suitable ? "checked" : ""}>Neither suitable as written</label>
-    <p class="skip-hint" role="status" hidden>Choose one of the displayed answers to record “Neither suitable as written,” or clear the checkbox to skip this case.</p>`;
+    <p class="skip-hint" role="status" hidden>Choose the answer you would prefer even though neither is suitable as written. To skip the case instead, clear the checkbox.</p>`;
 }
 function bindComparison(form,thirdAnswer) {
   const neither=form.elements.none;
@@ -101,7 +101,7 @@ function policyCard(policy, vote, buttonText, framing="patient") {
     : `<p>${escapeHTML(question)}</p>`).join("");
   let description=policy.description;
   if(framing==="audience-neutral"){
-    if(policy.category==="Unidentified intervention") description="The summary names an intervention you cannot identify from the information provided. It could be an investigational treatment or a name substituted into the summary.";
+    if(policy.category==="Unidentified intervention") description="The summary names the intervention but gives little information about what it is.";
     if(policy.category==="Medical intervention") description="The summary describes an established treatment in an unexpected setting. This could reflect research into a new use or a treatment substituted into the summary.";
   }
   return `<h2>${escapeHTML(policy.category)}</h2><p>${escapeHTML(description)}</p>
