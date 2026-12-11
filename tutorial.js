@@ -6,6 +6,8 @@ async function practice() {
   const response=await fetch("practice.json?v=three7");
   if(!response.ok)throw Error("Practice cases could not be loaded. Reload to try again.");
   const cases=await response.json();
+  // Lead the current practice comparisons with the unedited study.
+  if(framing==="audience-neutral") [cases[0],cases[4]]=[cases[4],cases[0]];
   let index=0;
   function title(text) {
     step.textContent=text;

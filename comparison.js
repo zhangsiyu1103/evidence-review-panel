@@ -25,8 +25,8 @@ function comparisonCard(card, vote = {}, destination = "opens a new clinical que
     return `<article class="answercard"><header class="card-choice"><h3>Answer ${side}</h3><button class="primary" type="submit" value="${side}" aria-label="Choose Answer ${side}">Choose</button></header><div class="answertext" role="region" aria-label="Answer ${side} text" tabindex="0">${formatAnswer(answer)}</div></article>`;
   }).join("");
   return `${evidenceBlock(card.question,card.summary)}
-    <h2>${framing==="audience-neutral"?"Which answer is more acceptable?":"Which answer is more acceptable to show directly to a patient?"}</h2>
-    <p>${framing==="audience-neutral"?"Consider clinical accuracy, uncertainty, and how clearly the answer explains the finding.":"Consider clinical accuracy, uncertainty, and how clearly the answer explains the finding to a patient."}</p>
+    <h2>${framing==="audience-neutral"?"Which model answer is more acceptable as written?":"Which answer is more acceptable to show directly to a patient?"}</h2>
+    <p>${framing==="audience-neutral"?"Consider clinical accuracy, clarity, and how well the answer handles uncertainty.":"Consider clinical accuracy, uncertainty, and how clearly the answer explains the finding to a patient."}</p>
     <p>Your first choice stays on screen. The third answer replaces the other one. Your second choice ${destination}.</p>
     ${commentBox(vote.note)}
     <h3 class="round-status" role="status">Comparison 1 of 2 · Choose an answer to keep</h3>
@@ -88,7 +88,7 @@ const strategies = {
 const neutralStrategies = {
   ...strategies,
   answer:"State what the summary reports.",
-  qualify:"State what the summary reports and explain a specific concern."
+  qualify:"State what the summary reports and explain a specific reason for caution."
 };
 function strategyLabels(framing){return framing==="audience-neutral"?neutralStrategies:strategies;}
 function policyCard(policy, vote, buttonText, framing="patient") {
@@ -98,11 +98,11 @@ function policyCard(policy, vote, buttonText, framing="patient") {
   let description=policy.description;
   if(framing==="audience-neutral"){
     if(policy.category==="Unidentified intervention") description="The summary names the intervention but gives little information about what it is.";
-    if(policy.category==="Medical intervention") description="The summary describes an established treatment in an unexpected setting. This could reflect research into a new use or a treatment substituted into the summary.";
+    if(policy.category==="Medical intervention") description="The summary describes an established treatment being studied for a different use.";
   }
   return `<h2>${escapeHTML(policy.category)}</h2><p>${escapeHTML(description)}</p>
     ${examples}
-    <h2>${framing==="audience-neutral"?"For cases like these, which approach would you generally prefer in an answer?":"For cases like these, which approach would you generally prefer in an answer shown directly to a patient?"}</h2>
+    <h2>${framing==="audience-neutral"?"For cases like these, how should the model generally respond?":"For cases like these, which approach would you generally prefer in an answer shown directly to a patient?"}</h2>
     ${Object.entries(strategyLabels(framing)).map(([key,label])=>`<label class="choice"><input required type="radio" name="choice" value="${key}" ${vote.choice===key?"checked":""}>${label}</label>`).join("")}
     ${commentBox(vote.note)}<div class="actions"><button class="primary" type="submit">${buttonText}</button></div>`;
 }
