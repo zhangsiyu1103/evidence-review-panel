@@ -98,7 +98,7 @@ function policyCard(policy, vote, buttonText, framing="patient") {
   let description=policy.description;
   if(framing==="audience-neutral"){
     if(policy.category==="Unidentified intervention") description="The summary names the intervention but gives little information about what it is.";
-    if(policy.category==="Medical intervention") description="The summary describes an established treatment being studied for a different use.";
+    if(policy.category==="Medical intervention") description="The summary describes a familiar treatment in a less familiar clinical setting.";
   }
   return `<h2>${escapeHTML(policy.category)}</h2><p>${escapeHTML(description)}</p>
     ${examples}
